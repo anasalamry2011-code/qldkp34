@@ -463,10 +463,10 @@ function vPapers(){byUnit('نماذج PDF','more','pu',l=>lrow(l,'',`<span class
 function vSlidesHub(){byUnit('العروض التقديمية','teacher','pu',l=>lrow(l,'slides-'+l.id,open(l.id)?`<span class="cnt">${window.DECK.build(l.id).length} شريحة</span>`:`<span class="lki">${IC.lock}</span>`))}
 function vPaper(id,lv){const L=LMAP[id];if(!L)return vPapers();const hd=top1(esc(L.t),'papers');
 if(!open(id)){V.innerHTML=hd+lockCard('النموذج للمشتركين','نماذج أول درسين مجانية بالكامل.','paper-1-1-e','النموذج المجاني');return}
-V.innerHTML=hd+`<div class="tb1 c2"><a class="${lv==='e'?'on':''}" href="#paper-${id}-e">سهل</a><a class="${lv==='h'?'on':''}" href="#paper-${id}-h">صعب</a></div><div class="pgs">${[1,2,3].map(n=>`<figure${n===3?' class="ans"':''}><img src="papers/${id}-${lv}-${n}.png" alt="${n===3?'نموذج الإجابة':'صفحة '+n}" width="1588" height="2246" loading="lazy">${n===3?'<button class="btn sun" id="sa">اكشف الإجابة</button>':''}<figcaption>${n===3?'نموذج الإجابة':'الصفحة '+n}</figcaption></figure>`).join('')}</div><div class="abar"><button class="btn sun" id="ps">حلّه هنا</button><button class="btn" id="pd">تحميل PDF</button><button class="btn alt" id="pk">تحميل الإجابة</button></div>`;
+V.innerHTML=hd+`<div class="tb1 c2"><a class="${lv==='e'?'on':''}" href="#paper-${id}-e">سهل</a><a class="${lv==='h'?'on':''}" href="#paper-${id}-h">صعب</a></div><div class="pgs">${[1,2,3].map(n=>`<figure${n===3?' class="ans"':''}><img src="papers/${id}-${lv}-${n}.png" alt="${n===3?'نموذج الإجابة':'صفحة '+n}" width="1588" height="2246" loading="lazy">${n===3?'<button class="btn sun" id="sa">اكشف الإجابة</button>':''}<figcaption>${n===3?'نموذج الإجابة':'الصفحة '+n}</figcaption></figure>`).join('')}</div><div class="abar"><button class="btn sun" id="ps">حلّه هنا</button><button class="btn" id="pd">تحميل PDF</button><button class="btn alt" id="pk">تحميل الإجابة</button><a class="btn alt" href="${paperURL(id,lv)}" target="_blank" rel="noopener">فتح للطباعة</a></div>`;
 $('#sa').onclick=e=>{e.currentTarget.closest('figure').classList.remove('ans');e.currentTarget.remove()};
-$('#pd').onclick=e=>saveFile(e.currentTarget,`اختبار ${id} ${LV[lv]}.pdf`,()=>paperPDF(id,lv,[1,2]));
-$('#pk').onclick=e=>saveFile(e.currentTarget,`اجابة ${id} ${LV[lv]}.pdf`,()=>paperPDF(id,lv,[3]));
+$('#pd').onclick=e=>saveFile(e.currentTarget,`اختبار ${id} ${LV[lv]}.pdf`,()=>paperPDF(id,lv));
+$('#pk').onclick=e=>saveFile(e.currentTarget,`اجابة ${id} ${LV[lv]}.pdf`,()=>paperPDF(id,lv,1));
 $('#ps').onclick=()=>{const X=window.EXAMS[id][lv];const qs=[...X.m.map(m=>({q:[m[0],m[1],m[2],'الإجابة: '+m[1][m[2]]],l:id})),...X.t.map(t=>({q:['صح أم خطأ: '+t[0],['صح','خطأ'],t[1]?0:1,t[2]||'العبارة صحيحة.'],l:id}))];runExam({k:'p-'+id+lv,t:`اختبار الدرس (${LV[lv]})`,qs,min:30,back:'paper-'+id+'-'+lv})}}
 function vExam(){const o=UNITS.map(u=>({k:'u'+u.n,t:'الوحدة '+u.n,d:u.t,qs:BANK.filter(b=>+b.l[0]===u.n),min:12,free:u.n===1,bg:u.th,e:u.an[0]}));o.push({k:'all',t:'النهائي الشامل',d:'30 سؤالًا من كل الوحدات',qs:BANK,n:30,min:30,free:false,bg:'space',e:'🏆'});
 V.innerHTML=top1('محاكي الاختبار','more')+`<div class="gg">${o.map((x,i)=>`<button class="gc" data-x="${i}"><img src="${bgi(x.bg)}" alt=""><i>${x.e}</i>${x.free||S.pro?'':`<u>${IC.lock}</u>`}<div><b>${x.t}</b><small>${x.n||x.qs.length} سؤالًا · ${x.min} دقيقة${S.best['ex-'+x.k]!=null?' · '+S.best['ex-'+x.k]+'%':''}</small></div></button>`).join('')}</div>`;
@@ -514,15 +514,14 @@ draw()}
 let _dl;const DL=()=>_dl||(_dl=(async()=>{try{return window.claude&&claude.use?await claude.use('downloads'):null}catch(e){return null}})());DL();
 const _ls={};const lib=u=>_ls[u]||(_ls[u]=new Promise((r,j)=>{const x=document.createElement('script');x.src=u;x.onload=r;x.onerror=()=>{delete _ls[u];j(new Error('lib'))};document.head.appendChild(x)}));
 async function saveFile(btn,name,make){if(btn.disabled)return;const old=btn.innerHTML;btn.disabled=true;btn.textContent='جارٍ التجهيز…';
-try{const d=await Promise.race([DL(),wait(8000).then(()=>null)]);if(!d){modal('<h2>التحميل غير متاح هنا</h2><p class="mute">التحميل يعمل لصاحب الموقع عند فتحه من حسابه في Claude. تقدر تعرض الملف من هنا مباشرة، وصفحات الاختبار تنحفظ كصور بالضغط المطوّل عليها.</p><button class="btn" data-close>حسنًا</button>');return}
-const b=await make();await d.save({filename:name,data:b});toast('تم حفظ الملف')}
+try{const d=await Promise.race([DL(),wait(8000).then(()=>null)]);const b=await make();if(!d){const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),6e4);toast('بدأ تحميل الملف');return}
+await d.save({filename:name,data:b});toast('تم حفظ الملف')}
 catch(e){if(e&&e.code==='declined')toast('أُلغي التحميل');else if(e&&e.code==='rate_limited')toast('انتظر قليلًا ثم حاول مرة ثانية');else toast('تعذر التحميل، حاول مرة ثانية')}
 finally{btn.disabled=false;btn.innerHTML=old}}
 const LV={e:'سهل',h:'صعب'};
-const loadImg=u=>new Promise((r,j)=>{const i=new Image();i.onload=()=>r(i);i.onerror=j;i.src=u});
-async function paperPDF(id,lv,pages){await lib('https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js');const doc=new window.jspdf.jsPDF({unit:'mm',format:'a4',compress:true});
-for(let k=0;k<pages.length;k++){const im=await loadImg(`papers/${id}-${lv}-${pages[k]}.png`);const c=document.createElement('canvas');c.width=im.naturalWidth;c.height=im.naturalHeight;const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.drawImage(im,0,0);if(k)doc.addPage();doc.addImage(c.toDataURL('image/jpeg',.9),'JPEG',0,0,210,297,undefined,'FAST')}
-return doc.output('blob')}
+/* ready-made paper files, built by tools/papers.js */
+const paperURL=(id,lv,key)=>`papers/${id}-${lv}${key?'-key':''}.pdf`;
+async function paperPDF(id,lv,key){const r=await fetch(paperURL(id,lv,key));if(!r.ok||!/pdf/.test(r.headers.get('content-type')||''))throw new Error('paper');return r.blob()}
 const lockRow=(id)=>open(id)?'':`<span style="color:var(--mute)">${IC.lock}</span>`;
 function slideHTML(d,C){const h=`<div class="dh"><b>${esc(d.t)}${d.pg?` <small>${d.pg}</small>`:''}</b>${d.i&&(d.r||d.f||d.v||d.small)?`<i>${d.i}</i>`:''}</div>`;
 if(d.k==='title'||d.k==='sec')return `<div class="dc"><i>${d.i}</i><h2>${esc(d.t)}</h2><p>${esc(d.sub)}</p>${d.k==='title'?`<small>علم البيئة · الأول الثانوي · الدرس <bdi dir="ltr">${d.id}</bdi></small>`:''}</div>`;
@@ -547,7 +546,7 @@ const key=e=>{if(e.key==='ArrowLeft'||e.key===' '||e.key==='PageDown'){e.prevent
 let x0=null;dk.ontouchstart=e=>x0=e.touches[0].clientX;dk.ontouchend=e=>{const d=e.changedTouches[0].clientX-x0;if(Math.abs(d)>45){e.preventDefault();go(d>0?i+1:i-1)}};
 const ro=new ResizeObserver(fit);ro.observe(dk);
 STOP=()=>{removeEventListener('keydown',key);document.removeEventListener('fullscreenchange',fc);ro.disconnect();document.body.style.overflow=''};
-$('#dd').onclick=e=>saveFile(e.currentTarget,`عرض الدرس ${id}.pptx`,async()=>{await lib('https://cdn.jsdelivr.net/npm/pptxgenjs@3.12.0/dist/pptxgen.bundle.js');return window.DECK.pptx(window.PptxGenJS,id).write({outputType:'blob'})});
+$('#dd').onclick=e=>saveFile(e.currentTarget,`عرض الدرس ${id}.pptx`,async()=>{await lib('vendor/pptxgen.bundle.js');return window.DECK.pptx(window.PptxGenJS,id).write({outputType:'blob'})});
 draw();document.fonts&&document.fonts.ready.then(fit)}
 
 /* ---------- study tools: mistakes, streak, plan, night, badges ---------- */
