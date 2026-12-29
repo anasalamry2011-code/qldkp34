@@ -61,7 +61,7 @@ function draw(S,vx=0,vw=VW){if(S.split)return split(S);if(S.mon){const[l,ids,tag
 let vg=null;
 function vignette(w){if(!vg){vg=document.createElement('canvas');vg.width=160;vg.height=90;const g=vg.getContext('2d'),q=g.createRadialGradient(80,42,38,80,45,104);q.addColorStop(0,'rgba(8,10,45,0)');q.addColorStop(1,'rgba(8,10,45,.42)');g.fillStyle=q;g.fillRect(0,0,160,90)}c.drawImage(vg,0,0,w,900)}
 /* public: draw frame. tsec inside shot, dur of the shot */
-function frame(ctx,S,tsec,dur,vw,sc,pp,inv){INV=inv||null;MO=0;MS=1;c=ctx;A.use(c);t=tsec;D=dur;p=cl(pp==null?tsec/dur:pp);VW=vw;SC=sc;BT=c.getTransform();if(S.split)draw(S);else{draw(S,0,vw)}vignette(vw)}
+function frame(ctx,S,tsec,dur,vw,sc,pp,inv){INV=inv||null;MO=0;MS=1;c=ctx;A.use(c);t=tsec;D=dur;p=cl(pp==null?tsec/dur:pp);VW=vw;SC=sc;BT=c.getTransform();if(S.split)draw(S);else{draw(S,0,vw)}vignette(vw);if(S.over)S.over()}
 function title(ctx,bgS,tx,no,uc,tsec,dur,vw,sc){c=ctx;A.use(c);t=tsec;D=dur;p=0;VW=vw;SC=sc;let S=bgS;while(S&&(S.split||S.mon))S=S.split?[S.split[0].e]:M[S.mon[0]][S.mon[1][0]];const n=Array.isArray(S[0])?S[0][0][0]:S[0],k=1-Math.pow(1-cl(tsec/1.5),3),H=ENVS.get(n,sc).H,cam=[lp(700,800,k),H>900?480:lp(470,450,k),lp(1.35,1.08,k),H>900?1:0];envDraw(n,0,vw,cam,1);const ev=ENVS.E[n]||{};fxd(ev.fx,vw);envDraw(n,0,vw,cam,1,1);
 const g=c.createLinearGradient(0,280,0,900);g.addColorStop(0,'rgba(6,12,40,0)');g.addColorStop(.65,'rgba(6,12,40,.72)');g.addColorStop(1,'rgba(6,12,40,.88)');c.fillStyle=g;c.fillRect(0,0,vw,900);
 const a=1-Math.pow(1-cl((tsec-.06)/.5),3);c.save();c.direction='rtl';c.textAlign='right';c.textBaseline='alphabetic';let f=118;c.font=`800 ${f}px ${FH}`;const mw=vw-300;let w=c.measureText(tx).width;if(w>mw){f*=mw/w;c.font=`800 ${f}px ${FH}`;w=mw}const xr=vw-130;c.beginPath();c.rect(xr-w*a-30,520,w*a+60,240);c.clip();c.fillStyle='#fff';c.fillText(tx,xr,680);c.restore();rr(xr-170*a,724,170*a,13,7,uc);c.save();c.globalAlpha=a;c.font=`700 40px ${FH}`;c.direction='rtl';c.textAlign='right';c.fillStyle='#FFD35A';c.fillText(no,xr,530);c.restore();vignette(vw)}
@@ -282,4 +282,14 @@ SPL([{e:'savanna',l:'رعاية الصغار',c:'#A14A00',f:()=>{P('elephant',72
 ];
 
 
-const api={M,frame,title,camAt,low:false};return api})();
+/* a textbook card scene: heading, then cards that pop in as each one is spoken */
+const wrap=(tx,x,y,mw,f,col,wt,n=2)=>{c.fillStyle=col;let ls;for(;;f-=2){c.font=`${wt} ${f}px ${FH}`;ls=[''];tx.split(" ").forEach(w=>{if(w==='\n'){ls.push('');return}const q=ls[ls.length-1],z=q?q+' '+w:w;if(q&&c.measureText(z).width>mw)ls.push(w);else ls[ls.length-1]=z});if(f<26||(ls.length<=n&&ls.every(l=>c.measureText(l).width<=mw)))break}ls.forEach((l,i)=>c.fillText(l,x,y+(i-(ls.length-1)/2)*f*1.3))};
+/* numbers read correctly inside Arabic text: ranges in words, signs kept on the left */
+const num=x=>x.replace(/(\d°?)–(\d)/g,'$1 إلى $2').replace(/[−+]?\d[\d.]*[%°]?/g,'\u2066$&\u2069');
+const board=(b,at,uc)=>Object.assign([b.e,[800,450,1.05,800,450,1.13],()=>{}],{over(){c.save();c.setTransform(BT);c.fillStyle='rgba(8,14,44,.5)';c.fillRect(-9,-9,VW+18,918);c.direction='rtl';c.textAlign='center';c.textBaseline='middle';
+wrap(b.h,VW/2,96,VW-240,74,'#fff',800,1);rr(VW/2-70,152,140,11,6,uc);
+const n=b.c.length,per=n>4?3:n,rows=Math.ceil(n/per),g=32,w=Math.min(n===2?600:470,(VW-150-g*(per-1))/per),H=rows>1?272:540,x0=VW/2+(per*w+(per-1)*g)/2,cur=at.reduce((a,v,i)=>p>=v-.001?i:a,-1);
+b.c.forEach((q,i)=>{const k=bk(at[i],.05);if(k<=0)return;const on=i===cur,x=x0-(i%per)*(w+g)-w/2,y=202+Math.floor(i/per)*(H+24)+H/2;c.save();c.translate(x,y);const z=k*(on?1.025:1);c.scale(z,z);c.shadowColor='rgba(0,0,30,.35)';c.shadowBlur=24;c.shadowOffsetY=8;rr(-w/2,-H/2,w,H,36,'#fff');c.shadowColor='transparent';if(on){c.strokeStyle='#FFC531';c.lineWidth=11;c.beginPath();c.roundRect(-w/2,-H/2,w,H,36);c.stroke()}
+const im=api.pic&&api.pic(q[0]),bob=on?sin(t*3)*6:0,wide=rows>1;if(im){const s=wide?150:220;const ix=wide?w/2-s/2-26:0,iy=wide?0:-H/2+36+s/2;ci(ix,iy,s*.56,'#DCEBFA');c.save();if('🔥☀️🌍'.includes(q[0])){c.beginPath();c.arc(ix,iy,s*.49,0,TAU);c.clip()}const r=s*.86;c.drawImage(im,ix-r/2,iy-r/2+bob,r,r);c.restore()}
+const ic=wide&&im,cx=ic?-86:0,mw=w-(ic?210:44);wrap(num(q[1]),cx,wide?-46:H/2-206,mw,wide?50:66,'#14213D',800,wide?2:1);wrap(num(q[2]),cx,wide?58:H/2-90,mw,wide?38:45,'#3B4A6B',700);c.restore()});c.restore()}});
+const api={M,frame,title,camAt,board,low:false};return api})();

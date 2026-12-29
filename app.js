@@ -106,12 +106,19 @@ const OWL=`<svg viewBox="0 0 120 140" aria-hidden="true"><path d="M60 24c-28 0-4
 const RED=()=>S.anim===false||matchMedia('(prefers-reduced-motion:reduce)').matches;
 const bgi=n=>`bg/${n}.svg`;
 const an=(el,k,o)=>{try{return el.animate(k,Object.assign({fill:'both',easing:'cubic-bezier(.22,1.2,.4,1)'},o))}catch(e){return null}};
+/* lay the recorded shots and the device-voice steps on one time line; OF = seconds to add to reach the same moment in the recording */
+function sayLines(t){const out=[];(t.match(/[^.؟!،:؛]+[.؟!،:؛]*/g)||[t]).forEach(p=>{p=p.trim();if(!p)return;const l=out[out.length-1];if(l&&!/[.؟!]$/.test(l)&&(l+' '+p).length<=95)out[out.length-1]=l+' '+p;else out.push(p)});return out}
+const PICS={};FILM.pic=k=>PICS[k]||null;
+function weave(R,steps,uc){const TL={s:[],c:[],w:[],q:R.q,f:R.f},OF=[];let t=0,pn=0;steps.forEach((s,i)=>{TL.s.push(t);if(!s.x){OF.push(R.s[s.o]-t);TL.c.push((R.c[s.o]||[]).map(q=>[q[0]-OF[i],q[1]-OF[i],q[2]]));TL.w.push(R.w[s.o]);t+=(s.o+1<R.s.length?R.s[s.o+1]:R.v)-R.s[s.o];return}
+OF.push(0);const c=[],at=[];let e=t;(s.b?[s.b.i,...s.b.c.map(q=>q[3])]:[s.say]).forEach((x,j)=>{if(j)at.push(e);sayLines(x).forEach(l=>{const d=l.length/12.5+.4;c.push([e,e+d,l]);e+=d})});TL.c.push(c);TL.w.push(s.b?0:R.w[s.o]);const D=e+.35-t;
+if(s.b){s.st=FILM.board(s.b,at.map(a=>(a-t)/D),uc);s.b.c.forEach(q=>{if(!PICS[q[0]])later(()=>{const u=!PICS[q[0]]&&PIC.get(q[0]);if(u){const m=new Image();m.onload=()=>{PICS[q[0]]=m};m.src=u}},700+90*pn++)})}t+=D});TL.v=t;TL.d=t+R.d-R.v;return{TL,OF}}
 function player(box,L,u,onEnd){const uc=UC[u.n],li=LS.indexOf(L),ST=FILM.M[L.id];
-const steps=[];let sk=0;L.video.forEach((p,pi)=>{steps.push({pi,k:'h',d:p[0],say:p[0]});p[1].forEach(s=>steps.push({pi,k:'x',st:ST[sk++],say:s[2]}))});
+/* steps with x are spoken by the device: corrected sentences and the textbook scenes of videoplus.js; o = shot number in the recording */
+const PLUS=window.VPLUS&&window.VPLUS[L.id]||{},steps=[];let sk=0,so=0;L.video.forEach((p,pi)=>{steps.push({pi,k:'h',d:p[0],say:p[0],o:so++});p[1].forEach(s=>{const n=sk++;steps.push({pi,k:'x',st:ST[n],say:s[2],o:so++,x:PLUS.fix&&PLUS.fix.includes(n)?1:0});(PLUS.add||[]).filter(b=>b.a===n).forEach(b=>steps.push({pi,k:'x',b,x:2,say:[b.i,...b.c.map(q=>q[3])].join(' ')}))})});
 steps.forEach((s,i)=>s.i=i);
 const NP=L.video.length,pstart=L.video.map((_,pi)=>steps.findIndex(s=>s.pi===pi));
 /* the finished sound track is the clock: s = shot starts, c = caption lines, w = time map that puts each action on its spoken word */
-const TL=window.AUDIO[L.id],TOT=TL.d*1000,startAt=i=>TL.s[i]*1000,durOf=i=>(i+1<TL.s.length?TL.s[i+1]:TL.v)-TL.s[i],src=()=>`audio/mix/${TL.f||L.id}${S.mus===false?'n':''}.mp4`;
+const RT=window.AUDIO[L.id],{TL,OF}=weave(RT,steps,uc);const TOT=TL.d*1000,startAt=i=>TL.s[i]*1000,durOf=i=>(i+1<TL.s.length?TL.s[i+1]:TL.v)-TL.s[i],src=()=>`audio/mix/${TL.f||L.id}${S.mus===false?'n':''}.mp4`;
 const idxAt=t=>{let k=0;for(let i=0;i<TL.s.length&&TL.s[i]<=t+.001;i++)k=i;return k};
 const warp=(i,u)=>{const w=TL.w[i];if(!w)return u;if(u>=1)return 1;for(let k=1;k<w.length;k++)if(u<=w[k][0]){const a=w[k-1],b=w[k];return a[1]+(b[1]-a[1])*(u-a[0])/(b[0]-a[0]||1)}return 1};
 const CP={};CP[Math.max(0,Math.ceil(NP/2)-1)]=L.q[0];CP[NP-1]=L.q[Math.min(2,L.q.length-1)];
@@ -138,23 +145,38 @@ let pre=[];const envsOf=S=>!S?[]:S.split?S.split.map(q=>q.e):S.mon?S.mon[1].flat
 function prep(i){pre.forEach(clearTimeout);pre=[];const cur=new Set(envsOf(steps[i].st)),nx=[steps[i+1],steps[i+2]].flatMap(s=>s?envsOf(s.st):[]).filter(n=>!cur.has(n)).slice(0,Math.max(1,6-cur.size));[...new Set(nx)].forEach((n,k)=>pre.push(setTimeout(()=>ENVS.get(n,Rn.sc),700+k*260)))}
 function render(i,still,at){const s=steps[i];size();if(Rn.s&&Rn.s!==s&&vp.classList.contains('st')&&!RED()){pv.width=vs.width;pv.height=vs.height;px.drawImage(vs,0,0);Rn.tr=performance.now()}else Rn.tr=0;Rn.s=s;Rn.D=durOf(i);FILM.low=capOn();if(still||RED()){Rn.on=false;Rn.tr=0;Rn.T=at!=null?at:s.k==='h'?Math.min(2,Rn.D):Rn.D*.72;paint(Rn.T)}else{Rn.T=at||0;Rn.on=true;loop()}if(!still)prep(i)}
 const repaint=()=>{size();paint(Rn.T)};
-let ccN='';function caption(){const s=steps[P.i],c=TL.c[P.i]||[];let x='';if(capOn())for(const q of c)if(P.t>=q[0]-.06&&P.t<q[1]+.12)x=q[2];if(x!==ccN){ccN=x;cc.innerHTML=x?`<span>${esc(x)}</span>`:''}}
+/* long spoken lines are shown one short piece at a time so they never cover the cards */
+const ccPart=q=>{if(q[2].length<=44)return q[2];const n=Math.ceil(q[2].length/42),m=q[2].length/n,o=[''];q[2].split(' ').forEach(w=>{const l=o[o.length-1];if(l&&o.length<n&&l.length+w.length/2>m)o.push(w);else o[o.length-1]=l?l+' '+w:w});return o[Math.max(0,Math.min(o.length-1,Math.floor((P.t-q[0])/(q[1]-q[0])*o.length)))]};
+let ccN='';function caption(){const s=steps[P.i],c=TL.c[P.i]||[];let x='';if(capOn()||(s.x&&TT.sil))for(const q of c)if(P.t>=q[0]-.06&&P.t<q[1]+.12)x=s.x?ccPart(q):q[2];if(x!==ccN){ccN=x;cc.innerHTML=x?`<span>${esc(x)}</span>`:''}}
 /* sound: one mastered file; if it cannot load, the film still runs on a silent clock with captions */
 const snd=new Audio();snd.preload='metadata';let sndSrc='',mute=false,blobT=0,ck={a:0,t:0,l:-1};
 function load(){const u=src();if(sndSrc===u)return;sndSrc=u;mute=false;blobT=0;snd.src=u;snd.load()}
-snd.addEventListener('error',()=>{if(!sndSrc)return;if(!blobT){toBlob()}else{mute=true;ck.a=performance.now();ck.t=P.t}});
+snd.addEventListener('error',()=>{if(!sndSrc)return;if(!blobT){toBlob()}else{mute=true;if(!dev()){ck.a=performance.now();ck.t=P.t}}});
 /* some hosts cannot jump inside a streamed file: fetch it whole instead */
-function toBlob(){blobT=1;const u=sndSrc;fetch(u).then(r=>r.ok?r.blob():Promise.reject()).then(b=>{if(u!==sndSrc)return;const at=P.t;snd.src=URL.createObjectURL(b);snd.load();if(P.playing)startSnd(at)}).catch(()=>{mute=true;ck.a=performance.now();ck.t=P.t;if(P.playing)toast('تعذّر تحميل الصوت، كمّل مع النص')})}
-function startSnd(t){ck={a:performance.now(),t,l:-1};if(mute)return;snd.playbackRate=S.rate||1;try{snd.preservesPitch=true;snd.webkitPreservesPitch=true}catch(e){}const set=()=>{if(Math.abs(snd.currentTime-t)>.16){try{snd.currentTime=t}catch(e){}}};if(snd.readyState>=1)set();else snd.addEventListener('loadedmetadata',()=>{if(P.playing)set()},{once:true});P.want=t;P.wantA=performance.now();const pr=snd.play();if(pr&&pr.catch)pr.catch(e=>{if(e&&e.name==='NotAllowedError'&&P.playing)pause()})}
+function toBlob(){blobT=1;const u=sndSrc;fetch(u).then(r=>r.ok?r.blob():Promise.reject()).then(b=>{if(u!==sndSrc)return;const at=P.t;snd.src=URL.createObjectURL(b);snd.load();if(P.playing&&!dev())startSnd(at)}).catch(()=>{mute=true;if(dev())return;ck.a=performance.now();ck.t=P.t;if(P.playing)toast('تعذّر تحميل الصوت، كمّل مع النص')})}
+function startSnd(t){const r=t+OF[P.i];ck={a:performance.now(),t,l:-1};if(mute)return;snd.playbackRate=S.rate||1;try{snd.preservesPitch=true;snd.webkitPreservesPitch=true}catch(e){}const set=()=>{if(Math.abs(snd.currentTime-r)>.16){try{snd.currentTime=r}catch(e){}}};if(snd.readyState>=1)set();else snd.addEventListener('loadedmetadata',()=>{if(P.playing&&!dev())set()},{once:true});P.want=t;P.wantA=performance.now();const pr=snd.play();if(pr&&pr.catch)pr.catch(e=>{if(e&&e.name==='NotAllowedError'&&P.playing&&!dev())pause()})}
+/* device voice: speaks caption line by caption line; every line's end moves the clock on, so picture, text and voice stay together. Without an Arabic voice the lines run on time, as text only */
+const dev=()=>!!steps[P.i].x,TT={n:0,k:0,on:false,done:false,sil:false,u:null,said:false,w:0};
+const canSay=()=>{try{if(!window.speechSynthesis||!window.SpeechSynthesisUtterance)return false;if(!VOICES.length)loadVoices();return VOICES.length>0||!speechSynthesis.getVoices().length}catch(e){return false}};
+function hush(){TT.n++;clearTimeout(TT.w);TT.u=null;try{speechSynthesis.cancel()}catch(e){}}
+/* phones only allow speech that began with a tap: a silent word on the play tap opens it for later scenes */
+function prime(){if(P.primed||!steps.some(s=>s.x)||!canSay())return;P.primed=1;try{const u=new SpeechSynthesisUtterance(' ');u.volume=0;u.lang='ar-SA';speechSynthesis.speak(u)}catch(e){}}
+function sayLine(i,k,wait){const q=TL.c[i][k],n=++TT.n;clearTimeout(TT.w);TT.k=k;TT.on=TT.done=false;TT.sil=!canSay();ck={a:performance.now(),t:q[0],l:-1};if(TT.sil){if(!TT.said){TT.said=true;toast('جهازك ما فيه صوت عربي، تابع هذا الجزء من النص')}return}
+const u=TT.u=new SpeechSynthesisUtterance(window.PRON?window.PRON(q[2]):q[2]),v=pickVoice();if(v)u.voice=v;u.lang=v?v.lang:'ar-SA';u.rate=S.rate||1;
+u.onstart=()=>{if(n===TT.n){TT.on=true;ck.a=performance.now()}};u.onend=()=>{if(n===TT.n)TT.done=true};u.onerror=()=>{if(n===TT.n&&!TT.done){TT.sil=true;ck.a=performance.now()}};
+const run=()=>{if(n!==TT.n)return;try{speechSynthesis.resume();speechSynthesis.speak(u)}catch(e){TT.sil=true}};if(wait)TT.w=setTimeout(run,90);else run()}
+function devClock(){const L2=TL.c[P.i],q=L2[TT.k],n=performance.now(),g=ck.t+(n-ck.a)/1000*(S.rate||1),d=q[1]-q[0];if(!TT.sil&&!TT.on&&!TT.done){if(n-ck.a>3500){hush();TT.sil=true;ck.a=n}return q[0]}
+if(TT.sil?g>=q[1]:TT.done||g>q[1]+d*2+6){if(TT.k+1<L2.length){sayLine(P.i,TT.k+1);return L2[TT.k][0]}return TL.s[P.i]+durOf(P.i)+.001}return Math.min(g,q[1]-.08)}
+function playAt(t){if(!dev()){hush();startSnd(t);return}snd.pause();P.want=null;const nx=steps.find((s,j)=>j>P.i&&!s.x);if(nx&&!mute&&snd.readyState>=1){try{snd.currentTime=RT.s[nx.o]}catch(e){}}const c=TL.c[P.i],k=c.findIndex(q=>t<q[1]-.05);hush();sayLine(P.i,k<0?c.length-1:k,true)}
 /* smooth clock: follows the sound exactly, filling in between its coarse updates */
-function clock(){const n=performance.now(),rt=S.rate||1;if(mute)return ck.t+(n-ck.a)/1000*rt;const c=snd.currentTime;if(P.want!=null){if(Math.abs(c-P.want)<1.2&&snd.readyState>=2&&!snd.seeking){P.want=null;ck={a:n,t:c,l:c}}else{if(!blobT&&n-P.wantA>1600&&snd.readyState>=2&&!snd.seeking)toBlob();return P.t}}
+function clock(){if(dev())return devClock();const n=performance.now(),rt=S.rate||1;if(mute)return ck.t+(n-ck.a)/1000*rt;const c=snd.currentTime-OF[P.i];if(P.want!=null){if(Math.abs(c-P.want)<1.2&&snd.readyState>=2&&!snd.seeking){P.want=null;ck={a:n,t:c,l:c}}else{if(!blobT&&n-P.wantA>1600&&snd.readyState>=2&&!snd.seeking)toBlob();return P.t}}
 if(snd.paused||snd.seeking||snd.readyState<3){ck={a:n,t:c,l:c};return c}const g=ck.t+(n-ck.a)/1000*rt;if(c!==ck.l){const d=c-g;ck={a:n,t:Math.abs(d)>.09?c:g+d*.12,l:c};return ck.t}return Math.min(g,c+.35)}
 function sync(){if(!P.playing||P.rel)return;let t=clock();const cpEnd=i=>{const s=steps[i],last=i>=steps.length-1;return(last||steps[i+1].pi!==s.pi)&&CP[s.pi]&&!P.done[s.pi]};
 const e=TL.s[P.i]+durOf(P.i);if(t>=e-.03&&cpEnd(P.i)){P.t=Math.min(t,e);hold(P.i);return}
-if(t>=TL.d-.05||(!mute&&snd.ended)){P.t=TL.d;finish();return}
-P.t=Math.max(P.t,t);const i=idxAt(P.t);if(i!==P.i){P.i=i;ui();render(i,0,P.t-TL.s[i])}Rn.T=P.t-TL.s[P.i];caption()}
+if(t>=TL.d-.05||(!mute&&!dev()&&snd.ended)){P.t=TL.d;finish();return}
+P.t=Math.max(P.t,t);const i=idxAt(P.t);if(i!==P.i){const sw=dev();P.i=i;ui();render(i,0,P.t-TL.s[i]);if(sw||dev())playAt(P.t)}Rn.T=P.t-TL.s[P.i];caption()}
 /* a question at the end of a part: the film waits, then carries on from the next shot */
-async function hold(i){const tk=P.tok,pi=steps[i].pi;Rn.on=false;Rn.tr=0;paint(Rn.T);snd.pause();await checkpoint(pi,tk);if(tk!==P.tok)return;P.t=i+1<TL.s.length?TL.s[i+1]:TL.v+.05;P.i=Math.min(i+1,steps.length-1);ui();if(i+1<TL.s.length)render(P.i,0,0);else{Rn.on=true;loop()}startSnd(P.t);hideOv()}
+async function hold(i){const tk=P.tok,pi=steps[i].pi;Rn.on=false;Rn.tr=0;paint(Rn.T);snd.pause();await checkpoint(pi,tk);if(tk!==P.tok)return;P.t=i+1<TL.s.length?TL.s[i+1]:TL.v+.05;P.i=Math.min(i+1,steps.length-1);ui();if(i+1<TL.s.length)render(P.i,0,0);else{Rn.on=true;loop()}playAt(P.t);hideOv()}
 function checkpoint(pi,tk){const q=CP[pi];if(!q||P.done[pi])return Promise.resolve();
 return new Promise(res=>{P.rel=res;const ord=shuf([0,1,2,3]);cc.innerHTML='';hideOv(true);
 lqz.innerHTML=`<div class="qz"><span class="qch">سؤال سريع</span><h3>${esc(q[0])}</h3><div class="qo">${ord.map(j=>`<button data-j="${j}">${esc(q[1][j])}</button>`).join('')}</div><div class="qe"><p id="qf"></p><button class="btn sun" id="qc" hidden>كمّل الشرح</button></div></div>`;lqz.classList.add('on');
@@ -162,13 +184,13 @@ lqz.onclick=e=>{const b=e.target.closest('[data-j]');if(b&&!b.disabled){lqz.quer
 if(e.target.id==='qc'){lqz.classList.remove('on');P.rel=null;res()}}})}
 function ui(){$$('vpl').innerHTML=P.playing?IC.pause:P.ended?IC.redo:IC.play;$$('vpl').setAttribute('aria-label',P.playing?'إيقاف مؤقت':'تشغيل');const pi=steps[P.i].pi;$$('vch').querySelectorAll('button').forEach(b=>{const on=+b.dataset.c===pi;if(on&&!b.classList.contains('on')&&!vp.classList.contains('fs')){const c=$$('vch'),r=b.getBoundingClientRect(),q=c.getBoundingClientRect();c.scrollLeft+=r.left+r.width/2-q.left-q.width/2}b.classList.toggle('on',on)});$$('vpt').textContent=L.video[pi][0]}
 function tick(){if(P.playing&&(document.hidden||!Rn.on))sync();const el=P.ended?TOT:P.t*1000,p=el/TOT*100;$$('vfi').style.width=p+'%';$$('vbar').setAttribute('aria-valuenow',Math.round(p));$$('vtm').textContent=fmt(el)+' / '+fmt(TOT)}
-function stopMedia(){snd.pause();if(P.rel){const r=P.rel;P.rel=null;r()}lqz.classList.remove('on')}
+function stopMedia(){snd.pause();hush();if(P.rel){const r=P.rel;P.rel=null;r()}lqz.classList.remove('on')}
 let ovT;function hideOv(now){clearTimeout(ovT);if(now){vov.classList.remove('on');return}ovT=setTimeout(()=>{if(P.playing&&$$('vpop').hidden)vov.classList.remove('on')},2400)}
 function showOv(){vov.classList.add('on');hideOv()}
-function goT(t){P.tok++;stopMedia();P.t=Math.max(0,Math.min(TL.d-.2,t));P.i=idxAt(P.t);P.playing=true;P.ended=false;$$('vend').hidden=true;vp.classList.add('st');ui();hideOv();load();ccN='-';render(P.i,0,P.t-TL.s[P.i]);startSnd(P.t);caption()}
+function goT(t){P.tok++;stopMedia();prime();P.t=Math.max(0,Math.min(TL.d-.2,t));P.i=idxAt(P.t);P.playing=true;P.ended=false;$$('vend').hidden=true;vp.classList.add('st');ui();hideOv();load();ccN='-';render(P.i,0,P.t-TL.s[P.i]);playAt(P.t);caption()}
 const go=i=>goT(TL.s[i]);
 function pause(){P.tok++;P.playing=false;Rn.on=false;Rn.tr=0;paint(Rn.T);stopMedia();ui();showOv()}
-function finish(){P.tok++;P.playing=false;P.ended=true;Rn.on=false;snd.pause();ccN='';cc.innerHTML='';ui();tick();hideOv(true);$$('vend').hidden=false;if(isFs())full(false);hideOv(true);if(onEnd)onEnd()}
+function finish(){P.tok++;P.playing=false;P.ended=true;Rn.on=false;snd.pause();hush();ccN='';cc.innerHTML='';ui();tick();hideOv(true);$$('vend').hidden=false;if(isFs())full(false);hideOv(true);if(onEnd)onEnd()}
 function seek(t){if(P.playing)goT(t);else{P.tok++;stopMedia();P.t=Math.max(0,Math.min(TL.d-.2,t));P.i=idxAt(P.t);P.ended=false;$$('vend').hidden=true;render(P.i,1,Math.max(P.t-TL.s[P.i],steps[P.i].k==='h'?1.2:.05));ccN='-';caption();ui();tick();showOv()}}
 function jump(i){i=Math.max(0,Math.min(steps.length-1,i));if(P.playing)go(i);else{seek(TL.s[i]);render(i,1)}}
 /* true full view: real fullscreen when the device has it, otherwise the player covers the whole page and turns sideways on a phone held upright */
@@ -186,10 +208,10 @@ $$('vch').onclick=e=>{const b=e.target.closest('[data-c]');if(b)jump(pstart[+b.d
 $$('vbar').onclick=e=>{const r=e.currentTarget.getBoundingClientRect(),t=(vp.classList.contains('rot')?(r.bottom-e.clientY)/r.height:(r.right-e.clientX)/r.width)*TOT;seek(t/1000)};
 function pop(){const p=$$('vpop');p.innerHTML=`<div class="pr1"><span>السرعة</span><div class="sg">${[.8,1,1.25,1.5].map(r=>`<button data-r="${r}" class="${(S.rate||1)===r?'on':''}">${r}×</button>`).join('')}</div></div><button class="pr1" data-t="cap"${TL.q?' hidden':''}><span>النص أسفل الفيديو</span><i class="tg${capOn()?' on':''}"></i></button><button class="pr1" data-t="mus"><span>موسيقى خلفية</span><i class="tg${S.mus!==false?' on':''}"></i></button>`}
 $$('vgear').onclick=()=>{const p=$$('vpop');p.hidden=!p.hidden;if(!p.hidden)pop();showOv()};
-$$('vpop').onclick=e=>{const r=e.target.closest('[data-r]'),t=e.target.closest('[data-t]');if(r){S.rate=+r.dataset.r;save();pop();snd.playbackRate=S.rate;ck={a:performance.now(),t:P.t,l:-1}}else if(t){const k=t.dataset.t;if(k==='cap'){S.cap=!capOn();FILM.low=S.cap;ccN='-';caption();if(!P.playing)repaint()}else S.mus=S.mus===false;save();pop();if(k==='mus'){if(P.playing)goT(P.t);else load()}}};
+$$('vpop').onclick=e=>{const r=e.target.closest('[data-r]'),t=e.target.closest('[data-t]');if(r){S.rate=+r.dataset.r;save();pop();snd.playbackRate=S.rate;ck={a:performance.now(),t:P.t,l:-1};if(P.playing&&!P.rel&&dev())playAt(P.t)}else if(t){const k=t.dataset.t;if(k==='cap'){S.cap=!capOn();FILM.low=S.cap;ccN='-';caption();if(!P.playing)repaint()}else S.mus=S.mus===false;save();pop();if(k==='mus'){if(P.playing)goT(P.t);else load()}}};
 size();const boot=()=>{if(!vp.classList.contains('st')&&vs.isConnected){render(1,1)}};boot();document.fonts&&Promise.all([document.fonts.load('800 40px "Baloo Bhaijaan 2"','ا'),document.fonts.load('700 40px "Baloo Bhaijaan 2"','ا')]).then(()=>{if(!Rn.on)boot()}).catch(()=>{});ui();tick();IV.push(setInterval(tick,250));
 STOP=()=>{P.tok++;P.playing=false;Rn.on=false;cancelAnimationFrame(Rn.raf);pre.forEach(clearTimeout);stopMedia();sndSrc='';snd.removeAttribute('src');snd.load();clearTimeout(ovT);document.removeEventListener('fullscreenchange',fsc);removeEventListener('resize',fit);removeEventListener('keydown',key);document.documentElement.classList.remove('nofs');if(document.fullscreenElement)document.exitFullscreen().catch(()=>{})};
-load();P.dbg={jump,go,goT,seek,full,steps,render,Rn,paint,snd,TL,warp};window.__pl=P}
+load();P.dbg={TT,jump,go,goT,seek,full,steps,render,Rn,paint,snd,TL,warp};window.__pl=P}
 /* ---------- lesson activities ---------- */
 function quiz(box,qs,id,onPass){let ok=0,k=0;const draw=()=>{if(k>=qs.length)return fin();const q=qs[k];box.innerHTML=`${qs.length>1?gtop('السؤال '+(k+1)+' من '+qs.length,'الصحيح '+ok,k/qs.length*100):''}<div class="qcard"><h3>${esc(q[0])}</h3><div class="opts">${q[1].map((o,j)=>`<button class="opt" data-j="${j}">${esc(o)}</button>`).join('')}</div></div><div class="exp" id="qx"></div>`};
 const fin=()=>{const p=Math.round(ok/qs.length*100);if(!id){if(ok)addXP(ok*2,'أسئلة متوقعة')}else{S.best[id]=Math.max(S.best[id]||0,p);if(p>=50){S.done[id]=1;stMark(id,'q',ok*10,'اختبار الدرس')}save()}
