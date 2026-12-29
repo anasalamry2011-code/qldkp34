@@ -1,10 +1,10 @@
 /* Service worker: opens the app offline while always preferring the newest published files.
    Audio (about 60 MB) is deliberately not cached; offline, lessons play with on-screen text. */
-const CACHE = 'beeati-v5';
+const CACHE = 'beeati-v6';
 const FONTS = 'beeati-fonts-v1';
 const WAIT = 4000;
 const SHELL = ['./', 'manifest.webmanifest', 'pwa.js', 'icons/icon-192.png',
-  ...['world', 'story', 'art', 'envs', 'film', 'data', 'colloq', 'pron', 'audio', 'videoplus', 'exams', 'slides', 'deck', 'night', 'sheet', 'book', 'biomes', 'planet', 'app'].map(n => n + '.js'),
+  ...['world', 'story', 'art', 'envs', 'film', 'data', 'colloq', 'pron', 'audio', 'videoplus', 'exams', 'slides', 'deck', 'night', 'sheet', 'book', 'biomes', 'planet', 'account', 'app'].map(n => n + '.js'),
   ...['autumn', 'bare', 'burnt', 'city', 'cloud', 'deep', 'desert', 'factory', 'farm', 'forest', 'lab', 'lake', 'marsh', 'meadow', 'mount', 'night', 'oasis', 'ocean', 'polar', 'rain', 'reef', 'river', 'sarawat', 'savanna', 'shore', 'sky', 'snow', 'soil', 'space', 'taiga', 'tundra', 'volcano'].map(n => 'bg/' + n + '.svg')];
 
 self.addEventListener('install', e => {
@@ -53,7 +53,7 @@ self.addEventListener('fetch', e => {
       fresh(new Request(r.url, { mode: 'cors', credentials: 'omit' }), FONTS, r.url)));
     return;
   }
-  if (u.origin !== location.origin || r.headers.has('range') || u.pathname.includes('/audio/')) return;
+  if (u.origin !== location.origin || r.headers.has('range') || /\/(audio|api)\//.test(u.pathname)) return;
   if (r.mode === 'navigate') {
     if (u.href.split(/[?#]/)[0] === self.registration.scope) e.respondWith(networkFirst(e, self.registration.scope));
     return;

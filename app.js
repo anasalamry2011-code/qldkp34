@@ -26,6 +26,7 @@ book:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2
 list:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6h11M9 12h11M9 18h11M4.500 6h.01M4.500 12h.01M4.500 18h.01"/></svg>',
 cards:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="12" height="14" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2h-4"/></svg>',
 dl:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7.500 10.500 12 15l4.500-4.500M5 20h14"/></svg>',
+user:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4.500 20.500a7.500 7.500 0 0 1 15 0"/></svg>',
 lock:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>',
 check:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M5 12l5 5 9-10"/></svg>',
 play:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M17 5v14L5 12z"/></svg>',
@@ -48,11 +49,11 @@ LS.forEach(l=>l.u=+l.id[0]);
 const LMAP=Object.fromEntries(LS.map(l=>[l.id,l]));
 const BANK=LS.flatMap(l=>l.q.map(q=>({q,l:l.id})));
 const ALLTERMS=LS.flatMap(l=>l.terms.map(t=>({t:t[0],d:t[1],l})));
-let S={xp:0,pro:false,done:{},best:{},st:{},rate:1,cc:true,mus:true,voice:''};
+let ACC=null,S={xp:0,pro:false,done:{},best:{},st:{},rate:1,cc:true,mus:true,voice:''};
 try{const r=JSON.parse(localStorage.getItem('eco_v1'));if(r&&typeof r==='object')S=Object.assign(S,r)}catch(e){}
 if(!S.st)S.st={};
 ['days','err','bdg'].forEach(k=>{if(!S[k]||typeof S[k]!=='object')S[k]={}});
-const save=()=>{try{localStorage.setItem('eco_v1',JSON.stringify(S))}catch(e){}};
+const save=()=>{try{localStorage.setItem('eco_v1',JSON.stringify(S))}catch(e){}if(ACC)ACC.changed()};
 const open=id=>S.pro||FREE.includes(id);
 const LEVELS=[[0,'بذرة'],[100,'شتلة'],[300,'شجرة'],[600,'غابة'],[1000,'غلاف حيوي']];
 function lvl(){let i=0;LEVELS.forEach((l,k)=>{if(S.xp>=l[0])i=k});const nx=LEVELS[i+1];return{name:LEVELS[i][1],pct:nx?(S.xp-LEVELS[i][0])/(nx[0]-LEVELS[i][0]):1,next:nx}}
@@ -498,7 +499,7 @@ if($('#im'))$('#im').onclick=()=>{modal(`<h2>الصق رمز التقدم</h2><t
 if($('#rs'))$('#rs').onclick=()=>{modal(`<h2>تمسح كل التقدم؟</h2><p class="mute">تنمسح نقاطك ودروسك وأخطاؤك وأوسمتك، وما تقدر ترجعها.</p><div class="row c"><button class="btn red" id="ry">نعم، امسح</button><button class="btn alt" data-close>لا</button></div>`);$('#ry').onclick=()=>{const k={pro:S.pro,th:S.th,fz:S.fz,name:S.name,voice:S.voice,cap:S.cap,mus:S.mus,rate:S.rate,anim:S.anim,gsnd:S.gsnd};Object.keys(S).forEach(x=>delete S[x]);Object.assign(S,{xp:0,done:{},best:{},st:{},days:{},err:{},bdg:{}},k);save();$('#modal').hidden=true;hdr();toast('بدأنا من جديد');draw()}}};
 V.onclick=e=>{const p=e.target.closest('[data-p]'),th=e.target.closest('[data-th]'),g=e.target.closest('[data-g]'),v=e.target.closest('.sg [data-v]');if(p){t=p.dataset.p;sessionSet('pt',t);draw()}else if(th){S.th=th.dataset.th;save();theme();draw()}else if(g){const k=g.dataset.g;S[k]=S[k]===undefined?k==='cap':!S[k];save();theme();draw()}else if(v){const k=v.closest('.sg').dataset.k;S[k]=k==='rate'?+v.dataset.v:v.dataset.v;save();theme();draw()}};draw()}
 
-function vMore(){const it=(h,i,t,c)=>`<a href="#${h}" style="--c:${c}">${i}<b>${t}</b></a>`;const l=lvl();V.innerHTML=top1('المزيد')+`<div class="lvc"><div><b>${l.name}</b><span>${S.xp} نقطة${l.next?` · باقي ${l.next[0]-S.xp} لمستوى ${l.next[1]}`:''}</span></div><span class="bar"><i style="width:${l.pct*100}%"></i></span></div><div class="mg">${it('prefs',IC.gear,'الإعدادات','#51665B')}${it('planet',IC.star,'استكشف الكوكب','#0E8FA8')}${it('exam',IC.exam,'محاكي الاختبار','#7B4DD8')}${it('papers',IC.pdf,'نماذج PDF','#E8436E')}${it('teacher',IC.board,'أدوات المعلم','#F2781E')}${it('glossary',IC.book,'القاموس','#1E86E0')}${it('plans',IC.star,'الاشتراك','#D99A00')}</div><div id="pwa"></div>`;if(window.PWA)PWA.draw()}
+function vMore(){const it=(h,i,t,c)=>`<a href="#${h}" style="--c:${c}">${i}<b>${t}</b></a>`;const l=lvl();V.innerHTML=top1('المزيد')+`<div class="lvc"><div><b>${l.name}</b><span>${S.xp} نقطة${l.next?` · باقي ${l.next[0]-S.xp} لمستوى ${l.next[1]}`:''}</span></div><span class="bar"><i style="width:${l.pct*100}%"></i></span></div><div class="mg">${it('account',IC.user,ACC.user()?'حسابي':'تسجيل الدخول','#0B7A4B')}${it('prefs',IC.gear,'الإعدادات','#51665B')}${it('planet',IC.star,'استكشف الكوكب','#0E8FA8')}${it('exam',IC.exam,'محاكي الاختبار','#7B4DD8')}${it('papers',IC.pdf,'نماذج PDF','#E8436E')}${it('teacher',IC.board,'أدوات المعلم','#F2781E')}${it('glossary',IC.book,'القاموس','#1E86E0')}${it('plans',IC.star,'الاشتراك','#D99A00')}</div><div id="pwa"></div>`;if(window.PWA)PWA.draw()}
 function vMe(){const n=errList().length,s=streak(),bd=BD.filter(b=>S.bdg[b[0]]).length,p=S.plan;const it=(h,bg,e,t,d)=>`<a class="gc wide" href="#${h}"><img src="${bgi(bg)}" alt=""><i>${e}</i><div><b>${t}</b><small>${d}</small></div></a>`;V.innerHTML=top1('مراجعتي','',`<span class="cnt">🔥 ${s}</span>`)+`<div class="gg two">${it('mistakes','autumn','📒','دفتر أخطائي',n?cnt(n,'سؤال واحد','سؤالان','أسئلة','سؤالًا'):'فاضي حتى الآن')}${it('plan','sky','📅','خطة المذاكرة',p&&ddiff(dkey(),p.date)>0?'باقي '+cnt(ddiff(dkey(),p.date),'يوم واحد','يومان','أيام','يومًا'):'رتّب أيامك قبل الاختبار')}${it('night','night','🌙','ليلة الاختبار','النقاط والفروق والأسئلة')}${it('badges','mount','🏅','إنجازاتي',bd+' من '+BD.length+' وسامًا')}</div>`}
 function vTeacher(){const it=(h,bg,e,t,d)=>`<a class="gc wide" href="#${h}"><img src="${bgi(bg)}" alt=""><i>${e}</i><div><b>${t}</b><small>${d}</small></div></a>`;V.innerHTML=top1('أدوات المعلم','more')+`<div class="gg two">${it('maker','lab','🛠️','مولّد الاختبارات','PDF باسم مدرستك')}${it('contest','savanna','🏆','مسابقة الفصل','فريقان على شاشة العرض')}${it('slides','reef','📽️','العروض التقديمية','PowerPoint لكل درس')}${it('sheets','meadow','📝','أوراق العمل','مع ورقة الحل')}${it('papers','desert','📄','نماذج PDF','سهل وصعب مع الإجابات')}</div>`}
 /* lists by unit */
@@ -769,9 +770,10 @@ else if((m=h.match(/^slides-(\d-\d)$/)))vSlides(m[1]);
 else if((m=h.match(/^planet(-play)?$/)))vPlanet(!!m[1]);
 else if((m=h.match(/^night(?:-([1-5]))?$/)))vNight(m[1]?+m[1]:0);
 else if((m=h.match(/^sheets(?:-(\d-\d))?$/)))vSheets(m[1]);
-else ({me:vMe,teacher:vTeacher,mistakes:vMistakes,plan:vPlan,badges:vBadges,maker:vMaker,contest:vContest,papers:vPapers,slides:vSlidesHub,map:()=>vMap(),units:()=>vMap(),record:vRecord,games:vGames,exam:vExam,plans:vPlans,glossary:vGloss,prefs:vPrefs,more:vMore}[h]||vHome)();
+else ({me:vMe,teacher:vTeacher,mistakes:vMistakes,plan:vPlan,badges:vBadges,maker:vMaker,contest:vContest,papers:vPapers,slides:vSlidesHub,map:()=>vMap(),units:()=>vMap(),record:vRecord,games:vGames,exam:vExam,plans:vPlans,glossary:vGloss,prefs:vPrefs,more:vMore,login:ACC.vLogin,register:ACC.vRegister,forgot:ACC.vForgot,account:ACC.vAccount}[h]||vHome)();
 initParts(V);const on=NAV[sec]||(h?'more':'home');document.querySelectorAll('#nav a').forEach(a=>{const t=a.getAttribute('href').slice(1),y=t===on;a.classList.toggle('on',y);if(y)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
 document.querySelectorAll('.tb1').forEach(b=>{const o=b.querySelector('.on');if(o&&b.scrollWidth>b.clientWidth){const r=o.getBoundingClientRect(),z=b.getBoundingClientRect();b.scrollLeft+=r.left+r.width/2-z.left-z.width/2}});scrollTo(0,0)}
 addEventListener('hashchange',route);
+ACC=window.ACCOUNT({S,V,top1,esc,IC,toast,modal,save,hdr,route});
 theme();hdr();route();
 }
