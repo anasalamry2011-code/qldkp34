@@ -1,6 +1,6 @@
 /* Service worker: opens the app offline while always preferring the newest published files.
    Audio (about 60 MB) is deliberately not cached; offline, lessons play with on-screen text. */
-const CACHE = 'beeati-v14';
+const CACHE = 'beeati-v15';
 const FONTS = 'beeati-fonts-v1';
 const WAIT = 4000;
 const SHELL = ['./', 'manifest.webmanifest', 'pwa.js', 'icons/icon-192.png', 'fonts/aref-ruqaa-700.woff2',
@@ -58,6 +58,6 @@ self.addEventListener('fetch', e => {
     if (u.href.split(/[?#]/)[0] === self.registration.scope) e.respondWith(networkFirst(e, self.registration.scope));
     return;
   }
-  if (/\/(bg|papers|icons)\//.test(u.pathname)) e.respondWith(cacheFirst(e, CACHE));
+  if (/\/(bg|papers|icons|wb)\//.test(u.pathname)) e.respondWith(cacheFirst(e, CACHE));
   else e.respondWith(networkFirst(e, r));
 });
