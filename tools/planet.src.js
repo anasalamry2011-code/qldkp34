@@ -151,16 +151,17 @@ function mount(el, o = {}) {
 }
 function unmount() { if (stop) { stop(); stop = null; } }
 /* The opening: fly through space to a bare planet, life spreads over it, leaves burst out, then dive into the site.
-   el gets the classes on (first picture ready), name (show the title) and out (fade away), quiet (sound off or not allowed yet).
-   Browsers allow sound only after a touch, so it starts by itself where allowed and otherwise waits for tap(). opts: ctx, sound, onSound(on) */
+   el gets the classes on (first picture ready), name (show the title) and out (fade away), gate (waiting for the first touch).
+   It always has sound. Browsers allow sound only after a touch: where it is held back, the opening waits for tap() and then plays from the start.
+   opts.ctx: an AudioContext already made inside a click. */
 function intro(el, done, opts = {}) {
-  let ac = null, sc = null, mg = null, want = opts.sound !== false; const played = new Set();
-  const live = () => !!ac && ac.state === 'running' && want, show = () => el.classList.toggle('quiet', !live());
-  const wake = () => { try { if (!ac) { const A = window.AudioContext || window.webkitAudioContext; ac = opts.ctx || new A(); ac.onstatechange = show; mg = master(ac); sc = score(ac, mg); } const p = ac.resume(); if (p) p.then(show, () => {}); } catch (e) { ac = null; } show(); };
+  let ac = null, sc = null, mg = null, going = false; const played = new Set();
+  const live = () => !!ac && ac.state === 'running';
+  try { const A = window.AudioContext || window.webkitAudioContext; ac = opts.ctx || new A(); mg = master(ac); sc = score(ac, mg); } catch (e) { ac = null; }
   const hear = t => { if (live()) for (const e of sc.events) if (t >= e.t && !played.has(e)) { played.add(e); const l = t - e.t; if (e.long || l < .2) e.play(ac.currentTime + .01, l); } };
-  const level = v => mg && mg.gain.setTargetAtTime(v, ac.currentTime, .05);
-  const sound = on => { want = on; if (on) { wake(); level(.8); } else { level(0); show(); } opts.onSound && opts.onSound(on); };
-  const vis = () => { if (ac && !dead) document.hidden ? ac.suspend() : want && ac.resume(); };
+  /* calls f as soon as sound is running, or g if it is not within ms */
+  const ready = (ms, f, g) => { if (!ac || live()) return f(); let d = false; const once = h => { if (!d) { d = true; h(); } }; ac.resume().then(() => live() && once(f), () => {}); setTimeout(() => once(live() ? f : g), ms); };
+  const vis = () => { if (ac && !dead) document.hidden ? ac.suspend() : going && ac.resume(); };
   unmount(); X = X || make();
   const c = X.r.domElement, cl01 = T.MathUtils.clamp, ease = (t, a, b) => { const k = cl01((t - a) / (b - a), 0, 1); return k * k * (3 - 2 * k); }, out = (t, a, b) => 1 - Math.pow(1 - cl01((t - a) / (b - a), 0, 1), 4);
   let raf = 0, t0 = 0, dead = false, leave = 0, d = 5, y = 0, prev = 0, clock = 0; const extra = new T.Group(); X.scene.add(extra); el.prepend(c);
@@ -187,8 +188,9 @@ function intro(el, done, opts = {}) {
   const quit = () => { if (!leave) { leave = Math.max(clock, .01); if (live()) { sc.dive(ac.currentTime + .01); mg.gain.setTargetAtTime(.45, ac.currentTime + .4, .3); } el.classList.add('out'); setTimeout(finish, 800); } };
   /* time follows the pictures actually shown, so a stutter while the phone warms up never skips the story */
   const frame = n => { if (dead) return; raf = requestAnimationFrame(frame); clock += Math.min(.06, (n - (prev || n)) / 1000); prev = n; if (clock > 3) el.classList.add('name'); if (clock > 5.1) quit(); if (!leave) hear(clock); draw(clock); };
-  addEventListener('resize', size); size(); draw(0); el.classList.add('on'); document.addEventListener('visibilitychange', vis); want ? wake() : show(); raf = requestAnimationFrame(frame);
-  /* tap: the first touch anywhere turns the sound on if the browser was holding it back; the next one skips */
-  return { skip: quit, sound: () => sound(!live()), tap: () => { if (want && !live() && !leave) sound(true); else quit(); } };
+  addEventListener('resize', size); size(); draw(0); document.addEventListener('visibilitychange', vis);
+  const begin = () => { if (going || leave || dead) return; going = true; el.classList.remove('gate'); el.classList.add('on'); raf = requestAnimationFrame(frame); };
+  ready(350, begin, () => { if (!going && !leave) el.classList.add('gate'); });
+  return { skip: quit, tap: () => going ? quit() : ready(500, begin, begin) };
 }
 window.PLANET = { mount, unmount, intro };
