@@ -1,6 +1,6 @@
 """Cover art: a ray-traced Earth centred on Arabia at sunrise. args: maps folder (NASA maps shipped with the npm package three-globe), out.jpg"""
 import sys, numpy as np, cv2
-D, OUT = sys.argv[1], sys.argv[2]
+D, OUT = sys.argv[1], sys.argv[2]; NIGHT = len(sys.argv) > 3  # any third argument: night side with city lights (summary cover)
 W, H = 1860, 2631
 CX, CY, R = W * .5, H * .665, W * .575
 rd = lambda f, m=cv2.IMREAD_COLOR: cv2.imread(D + '/' + f, m).astype(np.float32) / 255
@@ -9,14 +9,14 @@ cl = cl[..., 3] if cl.ndim == 3 and cl.shape[2] == 4 else cl.max(-1) if cl.ndim 
 y, x = np.mgrid[0:H, 0:W].astype(np.float32)
 u, v = (x - CX) / R, (CY - y) / R
 r = np.hypot(u, v); on = r < 1; z = np.sqrt(np.clip(1 - r * r, 0, 1)); N = np.dstack([u, v, z])
-lat0, lon0 = np.radians(19.5), np.radians(44)
+lat0, lon0 = np.radians(24 if NIGHT else 19.5), np.radians(42 if NIGHT else 44)
 yy = v * np.cos(lat0) + z * np.sin(lat0); zz = z * np.cos(lat0) - v * np.sin(lat0)
 lat, lon = np.arcsin(np.clip(yy, -1, 1)), lon0 + np.arctan2(u, zz)
 def tex(t, dlon=0.):
     h, w = t.shape[:2]; mx = ((np.degrees(lon) + dlon + 180) % 360) / 360 * w - .5; my = (90 - np.degrees(lat)) / 180 * h - .5
     p = np.concatenate([t[:, -4:], t, t[:, :4]], 1); return cv2.remap(p, (mx + 4).astype(np.float32), my.astype(np.float32), cv2.INTER_LANCZOS4, borderMode=cv2.BORDER_REPLICATE).clip(0, 1)
 n3 = lambda a: np.array(a, np.float32) / np.linalg.norm(a)
-Ld = n3([-.62, .60, .50]); nl = (N * Ld).sum(-1)
+Ld = n3([.70, .66, -.10] if NIGHT else [-.62, .60, .50]); nl = (N * Ld).sum(-1)
 d = tex(day); d = cv2.addWeighted(d, 1.9, cv2.GaussianBlur(d, (0, 0), 2.2), -.9, 0).clip(0, 1)
 hgt = cv2.GaussianBlur(tex(top), (0, 0), 1.2); gx, gy = cv2.Sobel(hgt, cv2.CV_32F, 1, 0, ksize=3), cv2.Sobel(hgt, cv2.CV_32F, 0, 1, ksize=3)
 relief = np.clip(1 + (gx * 1 + gy * 1) * 1.5, .55, 1.6)
@@ -31,11 +31,11 @@ col = d * (1 - .45 * sh[..., None]) * lit[..., None] * 1.32 * sun
 hv = n3(Ld + np.array([0, 0, 1])); sp = np.clip((N * hv).sum(-1), 0, 1) ** 42
 col += wt * (sp * lit)[..., None] * np.array([.62, .78, .9]) * .55
 col = col * (1 - c[..., None]) + c[..., None] * (np.clip(lit * 1.12, 0, 1.1))[..., None] * np.array([1., .99, .97])
-dark = np.clip(1 - lit * 2.6, 0, 1); nt = tex(night); city = np.clip(nt[..., 2] - nt[..., 0] * .55 - .12, 0, 1) * 1.9
+dark = np.clip(1 - lit * 2.6, 0, 1); nt = tex(night); city = np.clip(nt[..., 2] - nt[..., 0] * .55 - .12, 0, 1) * (4.2 if NIGHT else 1.9)
 gl = cv2.GaussianBlur(city, (0, 0), 5)
-col += (dark * city)[..., None] * np.array([.42, .78, 1.]) * 1.5 + (dark * gl)[..., None] * np.array([.1, .45, 1.]) * 1.1 + (dark[..., None] * d * np.array([.13, .09, .04]))
+col += (dark * city)[..., None] * np.array([.42, .78, 1.]) * 1.5 + (dark * gl)[..., None] * np.array([.1, .45, 1.]) * 1.1 + (dark[..., None] * d * (np.array([.42, .27, .15]) if NIGHT else np.array([.13, .09, .04])))
 fr = (1 - z) ** 2.6; ray = np.clip(nl * .75 + .42, 0, 1)
-A = np.array([1., .86, .35]); G = np.array([.55, 1., .35])
+A, G = (np.array([1., .62, .25]), np.array([1., .38, .30])) if NIGHT else (np.array([1., .86, .35]), np.array([.55, 1., .35]))
 col += (fr * ray)[..., None] * (A * .75 + G * .25) * 1.05
 # space: deep green-blue, stars, a soft milky band
 rng = np.random.default_rng(7); bg = np.zeros((H, W, 3), np.float32); t = (y / H)[..., None]
