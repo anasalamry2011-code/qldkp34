@@ -1,0 +1,9 @@
+# Cloudflare Pages settings: connects the accounts database (functions/api) to the site
+name = "ecosphere"
+pages_build_output_dir = "."
+compatibility_date = "2025-09-01"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "beeati"
+database_id = "276c63f7-92b8-4a38-aac0-5e7305be7d6f"
