@@ -78,6 +78,19 @@ a{color:var(--pri)}p{margin:0}i,em{font-style:normal}img,svg{display:block}
 .pt-snow{width:9px;height:9px;border-radius:50%;background:#fff;animation:fall linear infinite}.pt-rain{width:2.5px;height:24px;background:rgba(255,255,255,.6);animation:fallr linear infinite}.pt-leaf{width:14px;height:9px;border-radius:70% 0;background:#ffb13d;animation:fall linear infinite}.pt-leaf:nth-child(odd){background:#8ed05c}.pt-bubble{width:13px;height:13px;border-radius:50%;border:2px solid rgba(255,255,255,.75);animation:riseb linear infinite}.pt-sand{width:22px;height:2px;border-radius:2px;background:rgba(255,240,200,.75);animation:drift linear infinite}.pt-sand:nth-child(3n){top:60%}.pt-sand:nth-child(3n+1){top:75%}.pt-sand:nth-child(3n+2){top:42%}.pt-ash{width:6px;height:6px;border-radius:50%;background:#ff9a4a;animation:riseb linear infinite}
 @keyframes fall{to{top:108%;transform:translateX(-60px) rotate(300deg)}}@keyframes fallr{to{top:108%;transform:translateX(-26px)}}@keyframes riseb{from{top:108%}to{top:-8%;transform:translateX(26px)}}@keyframes drift{from{left:108%}to{left:-8%}}
 .wsw{animation:wsw 5s ease-in-out infinite}@keyframes wsw{50%{transform:rotate(1.6deg)}}.wcl{animation:wcl 60s linear infinite alternate}@keyframes wcl{from{transform:translateX(-120px)}to{transform:translateX(160px)}}.wtw{animation:wtw 3.5s ease-in-out infinite}@keyframes wtw{50%{opacity:.2}}.wray{opacity:.09;animation:wray 6s ease-in-out infinite}@keyframes wray{50%{opacity:.03}}.wwv{animation:wwv 9s ease-in-out infinite alternate}@keyframes wwv{from{transform:translateX(-90px)}to{transform:translateX(90px)}}.wsm{transform-box:fill-box;transform-origin:center;animation:wsm 6s linear infinite}@keyframes wsm{from{transform:none;opacity:.75}to{transform:translate(60px,-190px) scale(2.6);opacity:0}}.wbd{animation:wbd 26s linear infinite}@keyframes wbd{from{transform:translateX(1700px)}to{transform:translateX(-500px)}}.wfl{animation:wfl .5s ease-in-out infinite alternate}@keyframes wfl{to{transform:scaleY(1.180)}}.wsun{animation:wsn 5s ease-in-out infinite}@keyframes wsn{50%{opacity:.88}}
+/* buttons (touch and light: touch.js). Uses scale/translate, not transform, because many buttons are placed with transform */
+.fx{position:fixed;z-index:300;pointer-events:none}.fx i{position:absolute;border-radius:50%;background:currentColor}.fx b{position:absolute;width:11px;height:16px;margin:-8px -5px;border-radius:100% 0}
+:where(button,a,summary){-webkit-tap-highlight-color:transparent;touch-action:manipulation}:where(button,a){transition:translate .2s,background-color .25s,color .25s,box-shadow .25s}
+.btn{transition:transform .1s,box-shadow .1s,translate .2s}
+.btn.sun,#igo{background-image:linear-gradient(105deg,transparent 42%,rgba(255,255,255,.75) 50%,transparent 58%);background-size:300% 100%;background-position:100% 0;background-repeat:no-repeat;animation:shine 4.5s ease-in-out infinite}@keyframes shine{0%,60%{background-position:100% 0}85%,100%{background-position:0 0}}
+.btn.sun.lg{animation:shine 4.5s ease-in-out infinite,breathe 2.25s ease-in-out infinite}@keyframes breathe{50%{scale:1.03}}
+button.ok:not(.kb *){animation:okpop .5s cubic-bezier(.3,1.6,.5,1)}button.no:not(.kb *){animation:noshake .42s}@keyframes okpop{35%{scale:1.07}}@keyframes noshake{20%,60%{translate:-7px 0}40%,80%{translate:7px 0}}
+nav a.on span{animation:navpop .5s cubic-bezier(.3,1.7,.5,1)}@keyframes navpop{0%{scale:.6}55%{scale:1.16}}
+:is(.tb1,.ut,.sg,.chaps,.chips,.thm,.dys) .on,.chip.sel{animation:selpop .35s cubic-bezier(.3,1.6,.5,1)}@keyframes selpop{0%{scale:.92}}
+.tg::after{transition:right .28s cubic-bezier(.3,1.6,.5,1),width .15s}.tgb:active .tg::after{width:28px}
+:is(.gg,.four,.trio,.mg)>a,.gg>button{animation:risein .45s cubic-bezier(.2,.9,.3,1.15) backwards}@keyframes risein{0%{opacity:0;translate:0 18px;scale:.95}}
+:is(.gg,.four,.trio,.mg)>:nth-child(2){animation-delay:.05s}:is(.gg,.four,.trio,.mg)>:nth-child(3){animation-delay:.1s}:is(.gg,.four,.trio,.mg)>:nth-child(4){animation-delay:.15s}:is(.gg,.four,.trio,.mg)>:nth-child(5){animation-delay:.2s}:is(.gg,.four,.trio,.mg)>:nth-child(6){animation-delay:.25s}:is(.gg,.four,.trio,.mg)>:nth-child(n+7){animation-delay:.3s}
+@media(hover:hover){.btn:not(:disabled):hover,:is(.gc,.brand,.hgear,.bk,.rb,.p3go,.chip):hover,:is(.four,.trio,.mg,.hs,.gopt,.choice,.pch,.catb,.thm,.chaps,.stn)>:is(a,button):not(:disabled):hover{translate:0 -3px}.hgear:hover svg{animation:wig .5s}:is(.four,.mg,nav) a:hover svg,.gc:hover svg{animation:wig .5s}@keyframes wig{25%{rotate:-12deg}60%{rotate:9deg}}}
 .still *{animation:none!important;transition:none!important}@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 @keyframes bob{50%{transform:translateY(-9px)}}@keyframes shake{25%{transform:translateX(-7px)}75%{transform:translateX(7px)}}.shake{animation:shake .25s 2}
 /* home */
@@ -261,6 +274,7 @@ a{color:var(--pri)}p{margin:0}i,em{font-style:normal}img,svg{display:block}
 <script src="pwa.js"></script>
 <script src="book.js"></script>
 <script src="biomes.js"></script>
+<script src="touch.js"></script>
 <script src="account.js"></script>
 <script src="app.js"></script>
 </body>
