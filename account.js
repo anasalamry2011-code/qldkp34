@@ -55,18 +55,20 @@ const onSubmit = (go, fix = {}) => { const f = $('#af2'); f.onsubmit = async ev 
 const stop = m => { throw { e: 'm', m }; };
 const WEAK = /^(.)\1+$|^(0?123456789?0?|12345678|87654321|password\d*|qwerty\w*|11223344|abcd1234)$/i;
 const goodPass = (u, p, p2) => { if (p.length < 8) stop('كلمة السر 8 أحرف أو أكثر.'); if (WEAK.test(p) || norm(p) === norm(u)) stop('كلمة السر سهلة التخمين، اختر غيرها.'); if (p !== p2) stop('كلمتا السر غير متطابقتين.'); };
-const readName = () => { const n = $('#ln').value.normalize('NFKC').trim().replace(/\s+/g, ' '); if (!/^\p{L}[\p{L}\p{M}' -]{1,19}$/u.test(n)) { $('#ln').focus(); stop(n ? 'اكتب اسمك بالحروف فقط، من حرفين إلى 20 حرفًا.' : 'اكتب اسمك الأول عشان نرحب فيك.'); } return n; };
-const NAME = () => field('ln', 'اسمك الأول', { ac: 'given-name', max: 20, h: 'يظهر لك في الصفحة الرئيسية، مثل: أهلًا أنس' });
+/* three names are required; عبد الله and أبو بكر count as one name, and بن / بنت / آل are not counted */
+const names = n => n.split(' ').filter((w, i, a) => !/^(بن|ابن|بنت|آل|ال)$/.test(w) && !(i && /^(عبد|أبو|ابو|أم|ام)$/.test(a[i - 1]))).length;
+const readName = () => { const n = $('#ln').value.normalize('NFKC').trim().replace(/\s+/g, ' '), bad = m => { $('#ln').focus(); stop(m); }; if (!n) bad('اكتب اسمك الثلاثي.'); if (!/^\p{L}[\p{L}\p{M}' -]{1,59}$/u.test(n)) bad('اكتب اسمك بالحروف فقط.'); if (names(n) < 3) bad('اكتب اسمك الثلاثي: اسمك واسم أبوك واسم العائلة.'); return n; };
+const NAME = () => field('ln', 'اسمك الثلاثي', { ac: 'name', max: 60, h: 'اسمك واسم أبوك واسم العائلة. يظهر كامل في شهادتك، ونرحب فيك باسمك الأول.' });
 const goodUser = u => { if (!/^[\p{L}\p{N}_.-]{3,20}$/u.test(norm(u))) stop(MSG.user); };
 
 function vLogin() {
   if (user()) return vAccount();
   shell('تسجيل الدخول', 'ادخل حسابك عشان تكمل من أي جهاز.', field('lu', 'اسم المستخدم', { ac: 'username', max: 20 }) + field('lp', 'كلمة السر', { pw: 1, ac: 'current-password' }) + '<button class="btn w" type="submit">دخول</button>', '<div class="alinks"><a href="#forgot">نسيت كلمة السر؟</a><a href="#register">حساب جديد</a></div><a class="btn alt w" href="#home">أكمل كزائر</a>');
-  onSubmit(async () => { const u = $('#lu').value, p = $('#lp').value; goodUser(u); if (!p) stop('اكتب كلمة السر.'); enter(await api('POST', 'login', { u: norm(u), k: await key(u, p) })); toast('هلا ' + (S.name || get('eco_user'))); location.hash = 'home'; });
+  onSubmit(async () => { const u = $('#lu').value, p = $('#lp').value; goodUser(u); if (!p) stop('اكتب كلمة السر.'); enter(await api('POST', 'login', { u: norm(u), k: await key(u, p) })); toast('هلا ' + (S.name ? A.first(S.name) : get('eco_user'))); location.hash = 'home'; });
 }
 function vRegister() {
   if (user()) return vAccount();
-  shell('حساب جديد', 'ما نطلب بريدًا ولا رقم جوال. نقاطك الحالية تنتقل معك.', NAME() + field('lu', 'اسم المستخدم', { ac: 'username', max: 20, h: 'لا تستعمل اسمك الكامل. حروف وأرقام بدون مسافات.' }) + field('lp', 'كلمة السر', { pw: 1, ac: 'new-password', h: '8 أحرف أو أكثر.' }) + field('lq', 'أعد كلمة السر', { pw: 1, ac: 'new-password' }) + '<button class="btn w" type="submit">أنشئ الحساب</button>', '<div class="alinks"><a href="#login">عندي حساب</a></div>');
+  shell('حساب جديد', 'ما نطلب بريدًا ولا رقم جوال. نقاطك الحالية تنتقل معك.', NAME() + field('lu', 'اسم المستخدم', { ac: 'username', max: 20, h: 'تدخل به لحسابك، مثل: anas11. بدون مسافات.' }) + field('lp', 'كلمة السر', { pw: 1, ac: 'new-password', h: '8 أحرف أو أكثر.' }) + field('lq', 'أعد كلمة السر', { pw: 1, ac: 'new-password' }) + '<button class="btn w" type="submit">أنشئ الحساب</button>', '<div class="alinks"><a href="#login">عندي حساب</a></div>');
   onSubmit(async () => { const n = readName(), u = $('#lu').value, p = $('#lp').value; goodUser(u); goodPass(u, p, $('#lq').value);
     const was = get('eco_user'), clean0 = { ...(was ? { xp: 0 } : mine()), name: n };
     const r = await api('POST', 'register', { u: norm(u), k: await key(u, p), state: clean0 }); if (was) put(clean0); else { S.name = n; A.save(); } mark(r.user, r.rev); set('eco_dirty', null); tile(); showCode(r.code, 'تم إنشاء حسابك'); });
@@ -89,12 +91,12 @@ function vAccount() {
   V.innerHTML = top1('حسابي', 'more') + `<div class="set"><div><span>اسمك</span><span class="row nw"><b>${esc(S.name || 'غير مكتوب')}</b><button class="btn sm alt" data-a="name">تعديل</button></span></div><div><span>اسم المستخدم</span><b dir="auto">${esc(user())}</b></div><div><span>نقاطك<small>تنحفظ في حسابك تلقائيًا</small></span><b>${S.xp}</b></div><div><span>كلمة السر</span><button class="btn sm alt" data-a="password">تغيير</button></div><div><span>رمز الاسترجاع<small>الرمز الجديد يلغي القديم</small></span><button class="btn sm alt" data-a="code">رمز جديد</button></div><div><span>الخروج من هذا الجهاز</span><button class="btn sm" data-a="out">تسجيل الخروج</button></div><div><span>حذف الحساب<small>يحذف حسابك وتقدمك نهائيًا</small></span><button class="btn sm red" data-a="delete">حذف</button></div></div>`;
   V.onclick = e => { const b = e.target.closest('[data-a]'); if (!b) return; const a = b.dataset.a; if (a === 'out') return out(b); if (a === 'name') return askName(vAccount); sure(a); };
 }
-/* accounts made before the name was required are asked for it on the home page */
+/* accounts made before the full name was required are asked for it on the home page */
 function askName(then) {
-  modal(`<h2>وش اسمك؟</h2><form id="af2" class="auth" novalidate>${NAME()}<p class="aerr" id="ae" role="alert"></p><button class="btn w" type="submit">حفظ</button></form>`);
+  modal(`<h2>وش اسمك الثلاثي؟</h2><form id="af2" class="auth" novalidate>${NAME()}<p class="aerr" id="ae" role="alert"></p><button class="btn w" type="submit">حفظ</button></form>`);
   $('#ln').value = S.name || ''; onSubmit(async () => { S.name = readName(); A.save(); push(); $('#modal').hidden = true; then(); });
 }
-const needName = () => { if (user() && !S.name && $('#modal').hidden && /^(#home)?$/.test(location.hash)) askName(A.route); };
+const needName = () => { if (user() && (!S.name || names(S.name.trim().replace(/\s+/g, ' ')) < 3) && $('#modal').hidden && /^(#home)?$/.test(location.hash)) askName(A.route); };
 /* the leftover progress is cleared so the next person on a shared device starts clean */
 const wipe = () => { ['eco_in', 'eco_user', 'eco_rev', 'eco_dirty'].forEach(k => set(k, null)); put({}); tile(); };
 async function out(b) {
