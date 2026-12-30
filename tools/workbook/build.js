@@ -1,12 +1,13 @@
-/* node tools/workbook2/build.js [ids...]   env: WB = folder with img/, WF = fonts, OUT = where to write */
+/* node tools/workbook/build.js [ids...]   env: WB = folder with img/, WF = fonts, OUT = where to write */
 const E = require('./engine'), fs = require('fs'), { chromium } = require('playwright');
 const only = process.argv.slice(2), OUT = process.env.OUT, L = {}, U = {}, MM = 3.7795;
 for (const n of [1, 2, 3, 4, 5]) if (fs.existsSync(__dirname + `/u${n}.js`)) require(`./u${n}.js`)(E, L, U);
+const X = {}, T = {}; require('./more')(E, X, T);
 const UN = { 1: 'مبادئ علم البيئة', 2: 'المجتمعات والمناطق الحيوية والأنظمة البيئية', 3: 'علم بيئة الجماعات الحيوية', 4: 'التنوع الحيوي والمحافظة عليه', 5: 'سلوك الحيوان' };
 const order = Object.keys(L).sort(), v = u => `--c:${E.UC[u][0]};--t:${E.UC[u][1]};--d:${E.UC[u][2]}`;
 const wrap = (u, x) => `<div class="pg" style="${v(u)}">${x}</div>`, foot = n => `<div class="ft"><span>بيئتي · كراسة علم البيئة</span><b>${n}</b></div>`;
 const st = '<div class="st"><span>الاسم</span><span>الشعبة</span><span>التاريخ</span></div>';
-const units = []; order.forEach((id, i) => { const l = L[id], u = +id[0]; units.push({ id, u, name: `${id} ${l.t}`, r: l.r, h1: `<div class="hd"><div class="bgp" style="background-image:url(${E.IM(l.bg)})"></div><div class="no">${id}</div><div class="tt"><small>الوحدة ${u} · ${UN[u]}</small><h1>${l.t}</h1></div></div>${st}`, h2: `<div class="h2"><b>${id}</b>${l.t}</div>` }); if ((!order[i + 1] || order[i + 1][0] !== id[0]) && U[u]) units.push({ id: 'u' + u, u, name: `مراجعة الوحدة ${u}`, r: U[u], h1: `<div class="h2"><b>مراجعة</b>الوحدة ${u}: ${UN[u]}</div>${st}`, h2: `<div class="h2"><b>مراجعة</b>الوحدة ${u}</div>` }) });
+const units = []; order.forEach((id, i) => { const l = L[id], u = +id[0]; units.push({ id, u, name: `${id} ${l.t}`, r: () => [...l.r(), ...(X[id] ? X[id]() : [])], h1: `<div class="hd"><div class="bgp" style="background-image:url(${E.IM(l.bg)})"></div><div class="no">${id}</div><div class="tt"><small>الوحدة ${u} · ${UN[u]}</small><h1>${l.t}</h1></div></div>${st}`, h2: `<div class="h2"><b>${id}</b>${l.t}</div>` }); if ((!order[i + 1] || order[i + 1][0] !== id[0]) && U[u]) units.push({ id: 'u' + u, u, name: `مراجعة الوحدة ${u}`, r: () => [...T[u](), ...U[u]()], h1: `<div class="h2"><b>مراجعة</b>الوحدة ${u}: ${UN[u]}</div>${st}`, h2: `<div class="h2"><b>مراجعة</b>الوحدة ${u}</div>` }) });
 const doc = ps => `<!DOCTYPE html><html lang="ar" dir="rtl"><meta charset="utf-8"><title>كراسة علم البيئة</title><style>${E.css}</style><body>${ps.join('')}</body></html>`;
 (async () => {
   const b = await chromium.launch(), PG = {}, at = {}; fs.mkdirSync(OUT, { recursive: true }); let bad = 0, pno = 3;
@@ -15,15 +16,16 @@ const doc = ps => `<!DOCTYPE html><html lang="ar" dir="rtl"><meta charset="utf-8
   for (const x of use) { E.seed(x.id); E.start(); x.R = x.r(); x.K = E.key().map(k => [...k]); for (const k of x.K) if (!k[1]) { bad++; console.log('NO ANSWER', x.id, k[0]) } }
   await open(mp, 'm', use.flatMap(x => [wrap(x.u, x.h1 + `<div class="bd">${x.R.join('')}</div>` + foot(1)), wrap(x.u, x.h2 + '<div class="bd"></div>' + foot(1))]));
   const M = await mp.evaluate(() => { const g = [...document.querySelectorAll('.pg')], o = []; for (let i = 0; i < g.length; i += 2) { const b = g[i].querySelector('.bd'); const c = [b.clientHeight, g[i + 1].querySelector('.bd').clientHeight].map(v => v / 3.7795); b.style.flex = 'none'; [...b.children].forEach(r => r.style.flex = 'none'); o.push({ c, h: [...b.children].map(r => r.getBoundingClientRect().height / 3.7795) }) } return o });
-  /* choose which rows go on page 1 so two pages are filled evenly (the first row stays first), then renumber */
+  /* choose which rows go on which page so the pages are filled evenly (the first row stays first), then renumber */
   use.forEach((x, k) => {
-    const { c, h } = M[k], n = h.length, G = 2.8, tot = a => a.reduce((s, i) => s + h[i] + G, -G); let B = null;
-    if (tot([...h.keys()]) > c[0] && n < 14) for (let m = 1; m < 1 << n; m += 2) { const a = [], z = []; for (let i = 0; i < n; i++) (m >> i & 1 ? a : z).push(i); const f = c[0] - tot(a), g = c[1] - tot(z); if (f < 0 || g < 0) continue; let inv = 0; for (const i of a) for (const j of z) if (j < i) inv++; const s = Math.abs(f - g) + inv * 6; if (!B || s < B.s) B = { s, o: [...a, ...z] } }
-    if (!B) return; const per = []; let q = 0; x.R.forEach(r => { const w = (r.match(/<section class="act"/g) || []).length; per.push(x.K.slice(q, q + w)); q += w });
+    const { c, h } = M[k], n = h.length, G = 2.8, sum = h.reduce((a, v) => a + v + G, 0); let B = null, P = 0;
+    for (let q = 1; q < 5 && !B; q++) { const cap = Array.from({ length: q }, (_, i) => c[i ? 1 : 0] + G); if (cap.reduce((a, v) => a + v) < sum) continue; const rest = h.map((_, i) => h.slice(i).reduce((a, v) => a + v + G, 0)), f = [...cap], at = []; let no = 0; const go = (i, inv) => { if (no++ > 6e6 || (B && inv * 4 >= B.s)) return; if (i === n) { const m = f.reduce((a, v) => a + v) / q, s = inv * 4 + f.reduce((a, v) => a + Math.abs(v - m), 0); if (!B || s < B.s) B = { s, at: [...at] }; return } for (let g = i ? 0 : 0; g < (i ? q : 1); g++) if (f[g] >= h[i] + G) { f[g] -= h[i] + G; at[i] = g; go(i + 1, inv + at.slice(0, i).filter(v => v > g).length); f[g] += h[i] + G } }; go(0, 0); P = q }
+    if (!B) { bad++; console.log('NO FIT', x.id); return } B.o = []; x.cut = []; for (let g = 0; g < P; g++) { const s = B.o.length; h.forEach((_, i) => B.at[i] === g && B.o.push(i)); x.cut.push([s, B.o.length]) }
+    const per = []; let q = 0; x.R.forEach(r => { const w = (r.match(/<section class="act"/g) || []).length; per.push(x.K.slice(q, q + w)); q += w });
     x.K = B.o.flatMap(i => per[i]).map((y, i) => [i + 1, y[1]]); let N = 0; x.R = B.o.map(i => x.R[i].replace(/<h3><b>\d+<\/b>/g, () => `<h3><b>${++N}</b>`)); M[k].h = B.o.map(i => h[i])
   });
   use.forEach((x, k) => {
-    const { c, h } = M[k], n = h.length, G = 2.8, cap = p => c[p ? 1 : 0], best = {}, go = (i, p) => { if (i === n) return [0, []]; const Q = i + ',' + p; if (best[Q]) return best[Q]; let r = [1e9, []], s = -G; for (let j = i; j < n; j++) { s += h[j] + G; if (s > cap(p) && j > i) break; const t = go(j + 1, p + 1), z = (cap(p) - s) ** 2 + 9000 + t[0]; if (z < r[0]) r = [z, [[i, j + 1, Math.round(cap(p) - s)], ...t[1]]] } return best[Q] = r }, cut = go(0, 0)[1];
+    const { c, h } = M[k], cut = x.cut.map(([i, j], g) => [i, j, Math.round(c[g ? 1 : 0] + 2.8 - h.slice(i, j).reduce((a, v) => a + v + 2.8, 0))]);
     at[x.id] = pno; PG[x.id] = cut.map(([i, j], p) => wrap(x.u, (p ? x.h2 : x.h1) + `<div class="bd">${x.R.slice(i, j).join('')}</div>` + foot(pno++)));
     console.log(x.id, 'pages', cut.length, 'free mm', cut.map(z => z[2]).join(' '), '| rows', h.map(Math.round).join(' '))
   });
