@@ -1,10 +1,10 @@
 /* Service worker: opens the app offline while always preferring the newest published files.
    Audio (about 60 MB) is deliberately not cached; offline, lessons play with on-screen text. */
-const CACHE = 'beeati-v11';
+const CACHE = 'beeati-v12';
 const FONTS = 'beeati-fonts-v1';
 const WAIT = 4000;
-const SHELL = ['./', 'manifest.webmanifest', 'pwa.js', 'icons/icon-192.png',
-  ...['world', 'story', 'art', 'envs', 'film', 'data', 'colloq', 'pron', 'audio', 'videoplus', 'exams', 'slides', 'deck', 'night', 'sheet', 'book', 'biomes', 'planet', 'touch', 'account', 'app'].map(n => n + '.js'),
+const SHELL = ['./', 'manifest.webmanifest', 'pwa.js', 'icons/icon-192.png', 'fonts/aref-ruqaa-700.woff2',
+  ...['world', 'story', 'art', 'envs', 'film', 'data', 'colloq', 'pron', 'audio', 'videoplus', 'exams', 'slides', 'deck', 'night', 'sheet', 'book', 'biomes', 'planet', 'touch', 'cert', 'account', 'app'].map(n => n + '.js'),
   ...['autumn', 'bare', 'burnt', 'city', 'cloud', 'deep', 'desert', 'factory', 'farm', 'forest', 'lab', 'lake', 'marsh', 'meadow', 'mount', 'night', 'oasis', 'ocean', 'polar', 'rain', 'reef', 'river', 'sarawat', 'savanna', 'shore', 'sky', 'snow', 'soil', 'space', 'taiga', 'tundra', 'volcano'].map(n => 'bg/' + n + '.svg')];
 
 self.addEventListener('install', e => {
