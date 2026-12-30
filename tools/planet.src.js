@@ -20,6 +20,18 @@ function at(v) {
 }
 const COL = { ocean: ['#1b78c8', '#2286d6'], reef: ['#35c9c4', '#4fdccb'], ice: ['#ffffff', '#e9f5fb'], polar: ['#ffffff', '#dff0f8'], tundra: ['#a9b99a', '#c9d3bf'], taiga: ['#3d8a5b', '#357c50'], temperate: ['#7fae48', '#94b84c'], shrub: ['#a7ab56', '#b9b566'], grass: ['#9ad34e', '#aedb5c'], desert: ['#f0c46a', '#e8b455'], savanna: ['#dcb84a', '#cfae3f'], season: ['#79a945', '#88b24a'], rain: ['#239a52', '#2ba85b'] };
 const H = { ocean: 0, reef: .004, ice: .05, polar: .05, tundra: .028, taiga: .034, temperate: .032, shrub: .03, grass: .026, desert: .026, savanna: .026, season: .032, rain: .034 };
+/* life spreading over a bare planet (used by the opening): GROW.g is how far it has reached from GROW.d, in radians; 9 = everywhere */
+const GROW = { g: { value: 9 }, d: { value: new T.Vector3(0, 0, 1) } };
+function growing(m, land) {
+  m.onBeforeCompile = s => {
+    s.uniforms.uG = GROW.g; s.uniforms.uD = GROW.d; const V = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float uG;uniform vec3 uD;varying float vA;');
+    if (land) {
+      s.vertexShader = V.replace('#include <begin_vertex>', '#include <begin_vertex>\nvA=acos(clamp(dot(normalize(position),uD),-1.,1.));');
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uG;varying float vA;').replace('#include <color_fragment>', '#include <color_fragment>\nif(uG<8.){float g=smoothstep(0.,.4,uG-vA);float l=dot(diffuseColor.rgb,vec3(.3,.5,.2));diffuseColor.rgb=mix(vec3(.2,.21,.27)*(.55+l),diffuseColor.rgb,g)+vec3(.55,1.,.45)*g*(1.-g)*2.2;}');
+    } else s.vertexShader = V.replace('#include <begin_vertex>', '#include <begin_vertex>\n#ifdef USE_INSTANCING\nif(uG<8.){float g=smoothstep(.05,.6,uG-acos(clamp(dot(normalize(instanceMatrix[3].xyz),uD),-1.,1.)));transformed*=g*(1.+.5*sin(g*3.1416));}\n#endif');
+  };
+  m.customProgramCacheKey = () => 'grow' + (land ? 1 : 0); return m;
+}
 let seed = 7; const R = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 
 function globe() {
@@ -31,7 +43,7 @@ function globe() {
   }
   for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).normalize(); const h = H[at(v)]; v.multiplyScalar(1 + (h ? h + noise(v) * .007 : 0)); p.setXYZ(i, v.x, v.y, v.z); }
   g.setAttribute('color', new T.BufferAttribute(c, 3)); g.computeVertexNormals();
-  return new T.Mesh(g, new T.MeshLambertMaterial({ vertexColors: true, flatShading: true }));
+  return new T.Mesh(g, growing(new T.MeshLambertMaterial({ vertexColors: true, flatShading: true }), 1));
 }
 /* joins coloured parts [geometry, colour, x, y, z, sx, sy, sz, rz] into one geometry standing on y = 0 */
 function join(parts) {
@@ -70,7 +82,7 @@ function plants() {
     if (BI.some(z => z.id === b && vec(...z.at).angleTo(v) < .05)) continue;
     for (const [t, p, s] of PLANT[b]) { if (x < p) { (L[t] = L[t] || []).push([v, s * (.8 + R() * .45), b]); break; } x -= p; }
   }
-  const mat = new T.MeshLambertMaterial({ vertexColors: true, flatShading: true });
+  const mat = growing(new T.MeshLambertMaterial({ vertexColors: true, flatShading: true }));
   for (const t in L) {
     const m = new T.InstancedMesh(join(KIT[t]), mat, L[t].length);
     L[t].forEach(([v, s, b], i) => { o.position.copy(v).multiplyScalar(1 + H[b] - .004); o.quaternion.setFromUnitVectors(up, v).multiply(q.setFromAxisAngle(up, R() * 6.28)); o.scale.setScalar(s * .058); o.updateMatrix(); m.setMatrixAt(i, o.matrix); });
@@ -92,9 +104,9 @@ function animal(b) {
   const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace;
   const s = new T.Sprite(new T.SpriteMaterial({ map: t, alphaTest: .3 })); s.center.set(.5, 0); s.scale.setScalar(.17); s.position.copy(vec(...b.at)).multiplyScalar(1 + H[b.id] + .075); return s;
 }
-const glow = () => new T.Mesh(new T.SphereGeometry(1.2, 48, 32), new T.ShaderMaterial({ side: T.BackSide, transparent: true, depthWrite: false, blending: T.AdditiveBlending,
+const glow = () => new T.Mesh(new T.SphereGeometry(1.2, 48, 32), new T.ShaderMaterial({ side: T.BackSide, transparent: true, depthWrite: false, blending: T.AdditiveBlending, uniforms: { a: { value: .75 } },
   vertexShader: 'varying vec3 n;varying vec3 e;void main(){n=normalize(normalMatrix*normal);vec4 p=modelViewMatrix*vec4(position,1.);e=normalize(-p.xyz);gl_Position=projectionMatrix*p;}',
-  fragmentShader: 'varying vec3 n;varying vec3 e;void main(){float f=pow(clamp(-dot(n,e)*1.75,0.,1.),2.6);gl_FragColor=vec4(.36,.78,1.,1.)*f*.75;}' }));
+  fragmentShader: 'uniform float a;varying vec3 n;varying vec3 e;void main(){float f=pow(clamp(-dot(n,e)*1.75,0.,1.),2.6);gl_FragColor=vec4(.36,.78,1.,1.)*f*a;}' }));
 
 let X = null;
 function make() {
@@ -137,4 +149,36 @@ function mount(el, o = {}) {
   return { focus(id) { const b = BI.find(z => z.id === id); const y = -b.at[1] * D; goal = { id, pitch: b.at[0] * D * .92, yaw: y + Math.round((X.yaw - y) / (2 * Math.PI)) * 2 * Math.PI }; last = 0; kick(); }, free() { goal = null; idle = performance.now() + 1500; kick(); } };
 }
 function unmount() { if (stop) { stop(); stop = null; } }
-window.PLANET = { mount, unmount };
+/* The opening: fly through space to a bare planet, life spreads over it, leaves burst out, then dive into the site.
+   el gets the classes on (first picture ready), name (show the title) and out (fade away). Returns { skip }. */
+function intro(el, done) {
+  unmount(); X = X || make();
+  const c = X.r.domElement, cl01 = T.MathUtils.clamp, ease = (t, a, b) => { const k = cl01((t - a) / (b - a), 0, 1); return k * k * (3 - 2 * k); }, out = (t, a, b) => 1 - Math.pow(1 - cl01((t - a) / (b - a), 0, 1), 4);
+  let raf = 0, t0 = 0, dead = false, leave = 0, d = 5, y = 0, prev = 0, clock = 0; const extra = new T.Group(); X.scene.add(extra); el.prepend(c);
+  const size = () => { const w = el.clientWidth || 1, h = el.clientHeight || 1, a = w / h; X.r.setPixelRatio(Math.min(devicePixelRatio || 1, 1.75)); X.r.setSize(w, h, false); X.cam.aspect = a; X.cam.updateProjectionMatrix(); d = 2.4 / (.573 * Math.min(.52, a * .8)); y = d * .573 * (a > .9 ? .16 : .09); };
+  /* streaks of light rushing past */
+  const N = 420, sp = new Float32Array(N * 6), st = [], sg = new T.BufferGeometry(); for (let i = 0; i < N; i++) { const a = Math.random() * 6.283, r = 1.6 + Math.random() * 7; st.push([Math.cos(a) * r, Math.sin(a) * r, Math.random() * 60]); }
+  sg.setAttribute('position', new T.BufferAttribute(sp, 3)); const sm = new T.LineBasicMaterial({ color: '#bfe6ff', transparent: true, blending: T.AdditiveBlending, depthWrite: false }), lines = new T.LineSegments(sg, sm); lines.frustumCulled = false; extra.add(lines);
+  /* leaves thrown out as the planet comes alive */
+  const LN = 110, shape = new T.Shape(); shape.moveTo(0, -1); shape.quadraticCurveTo(.75, -.1, 0, 1); shape.quadraticCurveTo(-.75, -.1, 0, -1);
+  const lg = new T.ShapeGeometry(shape, 4), lm = new T.MeshBasicMaterial({ side: T.DoubleSide, transparent: true }), leaves = new T.InstancedMesh(lg, lm, LN), o = new T.Object3D(), lf = []; leaves.frustumCulled = false; leaves.visible = false; extra.add(leaves);
+  const LC = ['#35cf90', '#7ccf4a', '#ffc531', '#1fa35b', '#c8ec7a']; for (let i = 0; i < LN; i++) { lf.push({ v: new T.Vector3(Math.random() - .5, Math.random() - .5, Math.random() * .7).normalize(), s: .6 + Math.random(), r: Math.random() * 6, w: .025 + Math.random() * .035 }); leaves.setColorAt(i, new T.Color(LC[i % 5])); }
+  const glowM = X.hold.children[0].material.uniforms.a, up = new T.Vector3(0, 0, 1), q = new T.Quaternion(), YAW = .2, PITCH = .3;
+  X.ball.rotation.set(PITCH, YAW - .75, 0); GROW.d.value.copy(up).applyQuaternion(q.setFromEuler(X.ball.rotation).invert());
+  const draw = t => {
+    const fly = out(t, 0, 2.3), dive = leave ? ease(t, leave, leave + .75) : 0, D3 = (d + (52 - d) * (1 - fly)) * (1 - dive * .55), g = -.1 + 3.7 * ease(t, 1.5, 3.7);
+    X.yaw = YAW - 3.2 * (1 - out(t, 0, 4.6)); X.pitch = PITCH; X.ball.rotation.set(PITCH, X.yaw, 0); X.hold.position.set(0, y * (1 - dive), 0); X.cam.position.set(0, 0, D3); X.cl.rotation.y = t * .06;
+    GROW.g.value = g; glowM.value = .2 + .55 * ease(t, 1.6, 3.2); X.cl.children.forEach((m, i) => { m.visible = t > 2 + i * .07; });
+    X.an.forEach((s, i) => { const a = Math.acos(cl01(vec(...BI[i].at).dot(GROW.d.value), -1, 1)), k = cl01((g - a - .25) / .5, 0, 1), b = k ? 1 + 2.7 * Math.pow(k - 1, 3) + 1.7 * Math.pow(k - 1, 2) : 0; s.scale.setScalar(.17 * b + 1e-4); s.center.y = 0; });
+    const v = 1 - ease(t, .7, 2.1); lines.visible = v > .01; if (lines.visible) { sm.opacity = .85 * v; for (let i = 0; i < N; i++) { const s = st[i], z = D3 - 60 + ((s[2] + t * 42) % 60), j = i * 6; sp[j] = sp[j + 3] = s[0]; sp[j + 1] = sp[j + 4] = s[1]; sp[j + 2] = z; sp[j + 5] = z - 3.2 * v; } sg.attributes.position.needsUpdate = true; }
+    const l = t - 2.35; leaves.visible = l > 0 && l < 4; if (leaves.visible) { lm.opacity = Math.min(1, l * 4) * (1 - ease(l, 1.7, 3.2)); lf.forEach((f, i) => { const r = 1.02 + 2.6 * f.s * (1 - Math.exp(-l * 1.1)), a = l * .55 * f.s, x = f.v.x * Math.cos(a) - f.v.y * Math.sin(a), yy = f.v.x * Math.sin(a) + f.v.y * Math.cos(a); o.position.set(x * r, yy * r + X.hold.position.y - l * l * .05, f.v.z * r * .8); o.rotation.set(f.r + l * 3 * f.s, f.r * 2 + l * 2.2, f.r); o.scale.setScalar(f.w * d / 6); o.updateMatrix(); leaves.setMatrixAt(i, o.matrix); }); leaves.instanceMatrix.needsUpdate = true; }
+    X.r.render(X.scene, X.cam);
+  };
+  const finish = () => { if (dead) return; dead = true; cancelAnimationFrame(raf); removeEventListener('resize', size); X.scene.remove(extra); [sg, sm, lg, lm].forEach(m => m.dispose()); leaves.dispose(); GROW.g.value = 9; glowM.value = .75; X.cl.children.forEach(m => { m.visible = true; }); X.yaw = YAW; X.dist = 5; c.remove(); done(); };
+  const quit = () => { if (!leave) { leave = Math.max(clock, .01); el.classList.add('out'); setTimeout(finish, 800); } };
+  /* time follows the pictures actually shown, so a stutter while the phone warms up never skips the story */
+  const frame = n => { if (dead) return; raf = requestAnimationFrame(frame); clock += Math.min(.06, (n - (prev || n)) / 1000); prev = n; if (clock > 3) el.classList.add('name'); if (clock > 5.1) quit(); draw(clock); };
+  addEventListener('resize', size); size(); draw(0); el.classList.add('on'); raf = requestAnimationFrame(frame);
+  return { skip: quit };
+}
+window.PLANET = { mount, unmount, intro };

@@ -1,6 +1,6 @@
 /* Service worker: opens the app offline while always preferring the newest published files.
    Audio (about 60 MB) is deliberately not cached; offline, lessons play with on-screen text. */
-const CACHE = 'beeati-v6';
+const CACHE = 'beeati-v7';
 const FONTS = 'beeati-fonts-v1';
 const WAIT = 4000;
 const SHELL = ['./', 'manifest.webmanifest', 'pwa.js', 'icons/icon-192.png',
