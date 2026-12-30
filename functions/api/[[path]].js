@@ -53,7 +53,8 @@ const pack = u => ({ user: u.name, rev: u.rev, state: JSON.parse(u.state) });
 
 export async function onRequest({ request: q, env, params }) {
   try {
-    const db = env.DB, path = (params.path || []).join('/'), M = q.method + ' ' + path;
+    /* DB is the expected binding name; any other single D1 binding works too */
+    const db = env.DB || Object.values(env).find(v => v && v.constructor && v.constructor.name === 'D1Database'), path = (params.path || []).join('/'), M = q.method + ' ' + path;
     if (!db) return J({ e: 'off' }, 503);
     let b = {};
     if (q.method !== 'GET') {
