@@ -2,6 +2,7 @@
    npm i three@0.188.0 esbuild && npx esbuild tools/planet.src.js --bundle --minify --target=es2019 --outfile=planet.js
    One renderer is shared by every page: mount() moves the canvas, unmount() pauses it. */
 import * as T from 'three';
+import { master, score } from './intro-sound.js';
 const D = Math.PI / 180, BI = window.BIOMES;
 const vec = (la, lo) => new T.Vector3(Math.cos(la * D) * Math.sin(lo * D), Math.sin(la * D), Math.cos(la * D) * Math.cos(lo * D));
 /* patches of land: biome, lat, lon, radius in degrees */
@@ -150,8 +151,16 @@ function mount(el, o = {}) {
 }
 function unmount() { if (stop) { stop(); stop = null; } }
 /* The opening: fly through space to a bare planet, life spreads over it, leaves burst out, then dive into the site.
-   el gets the classes on (first picture ready), name (show the title) and out (fade away). Returns { skip }. */
-function intro(el, done) {
+   el gets the classes on (first picture ready), name (show the title) and out (fade away), quiet (sound off or not allowed yet).
+   Browsers allow sound only after a touch, so it starts by itself where allowed and otherwise waits for tap(). opts: ctx, sound, onSound(on) */
+function intro(el, done, opts = {}) {
+  let ac = null, sc = null, mg = null, want = opts.sound !== false; const played = new Set();
+  const live = () => !!ac && ac.state === 'running' && want, show = () => el.classList.toggle('quiet', !live());
+  const wake = () => { try { if (!ac) { const A = window.AudioContext || window.webkitAudioContext; ac = opts.ctx || new A(); ac.onstatechange = show; mg = master(ac); sc = score(ac, mg); } const p = ac.resume(); if (p) p.then(show, () => {}); } catch (e) { ac = null; } show(); };
+  const hear = t => { if (live()) for (const e of sc.events) if (t >= e.t && !played.has(e)) { played.add(e); const l = t - e.t; if (e.long || l < .2) e.play(ac.currentTime + .01, l); } };
+  const level = v => mg && mg.gain.setTargetAtTime(v, ac.currentTime, .05);
+  const sound = on => { want = on; if (on) { wake(); level(.8); } else { level(0); show(); } opts.onSound && opts.onSound(on); };
+  const vis = () => { if (ac && !dead) document.hidden ? ac.suspend() : want && ac.resume(); };
   unmount(); X = X || make();
   const c = X.r.domElement, cl01 = T.MathUtils.clamp, ease = (t, a, b) => { const k = cl01((t - a) / (b - a), 0, 1); return k * k * (3 - 2 * k); }, out = (t, a, b) => 1 - Math.pow(1 - cl01((t - a) / (b - a), 0, 1), 4);
   let raf = 0, t0 = 0, dead = false, leave = 0, d = 5, y = 0, prev = 0, clock = 0; const extra = new T.Group(); X.scene.add(extra); el.prepend(c);
@@ -174,11 +183,12 @@ function intro(el, done) {
     const l = t - 2.35; leaves.visible = l > 0 && l < 4; if (leaves.visible) { lm.opacity = Math.min(1, l * 4) * (1 - ease(l, 1.7, 3.2)); lf.forEach((f, i) => { const r = 1.02 + 2.6 * f.s * (1 - Math.exp(-l * 1.1)), a = l * .55 * f.s, x = f.v.x * Math.cos(a) - f.v.y * Math.sin(a), yy = f.v.x * Math.sin(a) + f.v.y * Math.cos(a); o.position.set(x * r, yy * r + X.hold.position.y - l * l * .05, f.v.z * r * .8); o.rotation.set(f.r + l * 3 * f.s, f.r * 2 + l * 2.2, f.r); o.scale.setScalar(f.w * d / 6); o.updateMatrix(); leaves.setMatrixAt(i, o.matrix); }); leaves.instanceMatrix.needsUpdate = true; }
     X.r.render(X.scene, X.cam);
   };
-  const finish = () => { if (dead) return; dead = true; cancelAnimationFrame(raf); removeEventListener('resize', size); X.scene.remove(extra); [sg, sm, lg, lm].forEach(m => m.dispose()); leaves.dispose(); GROW.g.value = 9; glowM.value = .75; X.cl.children.forEach(m => { m.visible = true; }); X.yaw = YAW; X.dist = 5; c.remove(); done(); };
-  const quit = () => { if (!leave) { leave = Math.max(clock, .01); el.classList.add('out'); setTimeout(finish, 800); } };
+  const finish = () => { if (dead) return; dead = true; document.removeEventListener('visibilitychange', vis); if (ac) { const a = ac; mg.gain.setTargetAtTime(0, a.currentTime, live() ? .3 : .01); setTimeout(() => a.close(), 1500); } cancelAnimationFrame(raf); removeEventListener('resize', size); X.scene.remove(extra); [sg, sm, lg, lm].forEach(m => m.dispose()); leaves.dispose(); GROW.g.value = 9; glowM.value = .75; X.cl.children.forEach(m => { m.visible = true; }); X.yaw = YAW; X.dist = 5; c.remove(); done(); };
+  const quit = () => { if (!leave) { leave = Math.max(clock, .01); if (live()) { sc.dive(ac.currentTime + .01); mg.gain.setTargetAtTime(.45, ac.currentTime + .4, .3); } el.classList.add('out'); setTimeout(finish, 800); } };
   /* time follows the pictures actually shown, so a stutter while the phone warms up never skips the story */
-  const frame = n => { if (dead) return; raf = requestAnimationFrame(frame); clock += Math.min(.06, (n - (prev || n)) / 1000); prev = n; if (clock > 3) el.classList.add('name'); if (clock > 5.1) quit(); draw(clock); };
-  addEventListener('resize', size); size(); draw(0); el.classList.add('on'); raf = requestAnimationFrame(frame);
-  return { skip: quit };
+  const frame = n => { if (dead) return; raf = requestAnimationFrame(frame); clock += Math.min(.06, (n - (prev || n)) / 1000); prev = n; if (clock > 3) el.classList.add('name'); if (clock > 5.1) quit(); if (!leave) hear(clock); draw(clock); };
+  addEventListener('resize', size); size(); draw(0); el.classList.add('on'); document.addEventListener('visibilitychange', vis); want ? wake() : show(); raf = requestAnimationFrame(frame);
+  /* tap: the first touch anywhere turns the sound on if the browser was holding it back; the next one skips */
+  return { skip: quit, sound: () => sound(!live()), tap: () => { if (want && !live() && !leave) sound(true); else quit(); } };
 }
 window.PLANET = { mount, unmount, intro };

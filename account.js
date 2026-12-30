@@ -4,7 +4,7 @@ const { S, V, top1, esc, IC, toast, modal } = A, $ = s => document.querySelector
 const get = k => { try { return store.getItem(k); } catch (e) { return null; } }, set = (k, v) => { try { v == null ? store.removeItem(k) : store.setItem(k, v); } catch (e) {} };
 /* eco_user = whose progress this device holds; eco_in = signed in; eco_dirty = changes not sent yet */
 const user = () => get('eco_in') ? get('eco_user') : null;
-const LOCAL = ['intro', 'voice', 'th', 'fz', 'anim', 'rate', 'cap', 'mus', 'gsnd', 'cc'];
+const LOCAL = ['intro', 'isnd', 'voice', 'th', 'fz', 'anim', 'rate', 'cap', 'mus', 'gsnd', 'cc'];
 let busy = false, timer = 0, loading = false;
 
 const MSG = { off: 'الحسابات لم تُفعّل في الموقع بعد. تقدر تكمل كزائر وتقدمك محفوظ في جهازك.', net: 'ما قدرنا نوصل للخادم. تأكد من الإنترنت وحاول مرة ثانية.', user: 'اسم المستخدم من 3 إلى 20 حرفًا أو رقمًا، بدون مسافات.', taken: 'هذا الاسم مستخدم، جرّب اسمًا ثانيًا.', wrong: 'اسم المستخدم أو كلمة السر غير صحيحة.', bad1: 'كلمة السر الحالية غير صحيحة.', code: 'الرمز غير مكتمل أو فيه حرف غلط. راجعه حرفًا حرفًا.', norec: 'اسم المستخدم أو رمز الاسترجاع غير صحيح. الرمز القديم ما يشتغل بعد ما يطلع لك رمز جديد.', login: 'انتهى دخولك، سجّل الدخول من جديد.' };
